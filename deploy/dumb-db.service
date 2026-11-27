@@ -1,0 +1,14 @@
+[Unit]
+Description=dumb.db (servidor MCP sem janela)
+
+[Service]
+Type=simple
+ExecStart=%h/.local/opt/dumb-db/dumb-db --headless
+SyslogIdentifier=dumb-db
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

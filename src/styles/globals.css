@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-rail: var(--rail);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-strong: var(--strong);
+  --color-faint: var(--faint);
+  --color-pending: var(--pending);
+  --color-pending-soft: var(--pending-soft);
+  --color-added: var(--added);
+  --color-added-soft: var(--added-soft);
+  --color-removed: var(--removed);
+  --color-removed-soft: var(--removed-soft);
+  --color-prod: var(--prod);
+  --color-sensitive: var(--sensitive);
+  --color-num: var(--num);
+  --color-date: var(--date);
+  --color-null: var(--null);
+  --color-kw: var(--kw);
+  --color-str: var(--str);
+  --color-cmt: var(--cmt);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+  color-scheme: dark;
+  --radius: 0.5rem;
+  --background: #0a0a0a;
+  --foreground: #ececec;
+  --card: #111111;
+  --card-foreground: #ececec;
+  --popover: #181818;
+  --popover-foreground: #ececec;
+  --primary: #f2f2f2;
+  --primary-foreground: #0a0a0a;
+  --secondary: #181818;
+  --secondary-foreground: #ececec;
+  --muted: #181818;
+  --muted-foreground: #9b9b9b;
+  --accent: #1e1e1e;
+  --accent-foreground: #ececec;
+  --destructive: #e5484d;
+  --border: #1f1f1f;
+  --input: #2b2b2b;
+  --ring: #6e6e6e;
+  --sidebar: #111111;
+  --sidebar-foreground: #ececec;
+  --sidebar-primary: #f2f2f2;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #1e1e1e;
+  --sidebar-accent-foreground: #ececec;
+  --sidebar-border: #1f1f1f;
+  --sidebar-ring: #6e6e6e;
+  --rail: #070707;
+  --raised: #181818;
+  --hover: #1e1e1e;
+  --line: #151515;
+  --strong: #2b2b2b;
+  --faint: #5e5e5e;
+  --pending: #e2a336;
+  --pending-soft: rgba(226, 163, 54, 0.13);
+  --added: #46a758;
+  --added-soft: rgba(70, 167, 88, 0.12);
+  --removed: #e5484d;
+  --removed-soft: rgba(229, 72, 77, 0.11);
+  --prod: #e5484d;
+  --sensitive: #8e7cc3;
+  --num: #8ab4ff;
+  --date: #e9a07a;
+  --null: #55555c;
+  --kw: #f0a3d6;
+  --str: #e9a07a;
+  --cmt: #5e5e5e;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans select-none;
+  }
+  body {
+    @apply bg-background text-foreground antialiased overflow-hidden text-[13px];
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  input,
+  textarea,
+  [contenteditable] {
+    @apply select-text;
+  }
+}

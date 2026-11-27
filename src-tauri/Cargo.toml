@@ -1,0 +1,37 @@
+[package]
+name = "dumb_db"
+version = "0.1.0"
+description = "Minimal database client with an MCP server for agents"
+authors = ["valb-mig"]
+license = "MIT"
+edition = "2024"
+rust-version = "1.90"
+
+[lib]
+name = "dumb_db_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.4", features = [] }
+
+[dependencies]
+tauri = { version = "2.12.5", features = [] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "net", "signal"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-native-tls", "mysql", "postgres", "sqlite", "macros"] }
+sqlparser = { version = "0.64", features = ["visitor"] }
+keyring = "4"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+futures = "0.3"
+async-trait = "0.1.92"
+tauri-plugin-dialog = "2"
+rmcp = { version = "3", features = ["server", "macros", "transport-streamable-http-server"] }
+axum = "0.8"
+tokio-util = "0.7"
+tauri-plugin-clipboard-manager = "2"
+
+[dev-dependencies]
+rmcp = { version = "3", features = ["client", "transport-streamable-http-client-reqwest"] }
+tempfile = "3.27.0"

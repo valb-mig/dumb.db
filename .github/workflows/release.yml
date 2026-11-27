@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    name: Linux (AppImage, deb, rpm)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag bate com a versão do app
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, mas tauri.conf.json está em $v"; exit 1; }
+      - name: Dependências do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev libssl-dev patchelf pkg-config
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: dumb.db ${{ github.ref_name }}
+          releaseBody: |
+            Versão beta, só Linux.
+
+            - `.AppImage`: qualquer distro. `chmod +x` e rode.
+            - `.deb`: Debian, Ubuntu e derivados.
+            - `.rpm`: Fedora, openSUSE e derivados.
+
+            As senhas das conexões ficam no keyring do sistema (Secret Service).
+          releaseDraft: false
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
+          generateReleaseNotes: true
+          args: --bundles appimage,deb,rpm
