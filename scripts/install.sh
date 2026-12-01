@@ -15,6 +15,7 @@ if [ -f "$dest/dumb-db" ]; then
 fi
 install -m 755 "$bin" "$dest/dumb-db.new"
 mv -f "$dest/dumb-db.new" "$dest/dumb-db"
+install -m 644 "$root/src-tauri/icons/icon.png" "$dest/icon.png"
 install -m 644 "$root/deploy/dumb-db.service" "$units/dumb-db.service"
 
 was="$(systemctl --user is-active dumb-db || true)"
