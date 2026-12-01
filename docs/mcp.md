@@ -21,7 +21,7 @@ Como serviço do systemd do usuário:
 scripts/install.sh
 ```
 
-O script compila o binário de release (`pnpm tauri build --no-bundle` com `CARGO_BUILD_JOBS=4`), guarda o binário anterior como `~/.local/opt/dumb-db/dumb-db.prev`, põe o novo em `~/.local/opt/dumb-db/dumb-db` (o mesmo que o atalho do menu abre, sem `--headless`), instala `deploy/dumb-db.service` em `~/.config/systemd/user/` e liga o serviço com `enable --now`, reiniciando se ele já rodava.
+O script compila o binário de release (`pnpm tauri build --no-bundle` com `CARGO_BUILD_JOBS=4`), guarda o binário anterior como `~/.local/opt/dumb-db/dumb-db.prev`, põe o novo em `~/.local/opt/dumb-db/dumb-db` (o mesmo que o atalho do menu abre, sem `--headless`) com o ícone ao lado em `icon.png`, instala `deploy/dumb-db.service` em `~/.config/systemd/user/` e liga o serviço com `enable --now`, reiniciando se ele já rodava.
 
 ```sh
 systemctl --user status dumb-db

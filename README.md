@@ -1,11 +1,20 @@
-# dumb.db
+<p align="center">
+  <img src="src-tauri/icons/icon.png" width="128" alt="dumb.db">
+</p>
 
-[![CI](https://github.com/valb-mig/dumb.db/actions/workflows/ci.yml/badge.svg)](https://github.com/valb-mig/dumb.db/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/valb-mig/dumb.db/graph/badge.svg)](https://codecov.io/gh/valb-mig/dumb.db)
-[![release](https://img.shields.io/github/v/release/valb-mig/dumb.db?include_prereleases&label=beta)](https://github.com/valb-mig/dumb.db/releases)
-[![license](https://img.shields.io/github/license/valb-mig/dumb.db)](LICENSE)
+<h1 align="center">dumb.db</h1>
 
-Client de banco de dados desktop, minimalista, com servidor MCP para agentes de IA. MySQL (5.5+), Postgres e SQLite.
+<p align="center">
+  Cliente de banco de dados desktop, minimalista, com servidor MCP para agentes de IA.<br>
+  MySQL (5.5+), Postgres e SQLite.
+</p>
+
+<p align="center">
+  <a href="https://github.com/valb-mig/dumb.db/actions/workflows/ci.yml"><img src="https://github.com/valb-mig/dumb.db/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://codecov.io/gh/valb-mig/dumb.db"><img src="https://codecov.io/gh/valb-mig/dumb.db/graph/badge.svg" alt="codecov"></a>
+  <a href="https://github.com/valb-mig/dumb.db/releases"><img src="https://img.shields.io/github/v/release/valb-mig/dumb.db?include_prereleases&label=beta" alt="release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/valb-mig/dumb.db" alt="license"></a>
+</p>
 
 > **Beta, só Linux.** Funciona no dia a dia, mas pode quebrar entre versões.
 
@@ -21,6 +30,8 @@ Baixe em [Releases](https://github.com/valb-mig/dumb.db/releases):
 - `.AppImage`: qualquer distro (`chmod +x` e rode)
 - `.deb`: Debian, Ubuntu
 - `.rpm`: Fedora, openSUSE
+
+Do código: `scripts/install.sh` compila e instala em `~/.local/opt/dumb-db` ([detalhes](docs/mcp.md#rodar-sem-janela)).
 
 Senhas ficam no keyring do sistema (Secret Service).
 
