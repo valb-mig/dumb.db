@@ -1,6 +1,7 @@
 import { Bot, Database, History, Pin, Plus, Settings } from "lucide-react"
 import type { ReactNode } from "react"
 
+import logo from "@/assets/logo.png"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useAgent } from "@/stores/agent"
@@ -46,7 +47,7 @@ export function Rail() {
   return (
     <nav className="flex flex-col items-center border-r bg-rail">
       <div className="flex h-10 items-center">
-        <span className="flex size-6 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-semibold text-background">d.</span>
+        <img src={logo} alt="dumb.db" className="size-6" draggable={false} />
       </div>
       <Item tip="Banco" on={on("db")} onClick={go("db")}>
         <Database />
