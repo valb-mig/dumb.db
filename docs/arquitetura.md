@@ -13,6 +13,7 @@ Tauri 2. Backend em Rust faz tudo que toca banco; o frontend (React + shadcn bas
 | `app/` | casos de uso: conexões, navegação, dados, consulta, migração, exportação. `hub.rs` guarda os pools abertos; `migrate/out.rs` é a **Strategy** de saída (conexão, arquivo, texto); `export/fmt.rs` é a **Strategy** de formato (CSV, TSV, JSON, Markdown, INSERT) |
 | `bus.rs` | **Observer**: eventos do backend; a janela recebe pelo evento Tauri `bus` |
 | `cmd.rs` | comandos Tauri, só repassam para `app/` |
+| `tray.rs` | ícone na bandeja: ouve a fila no `bus` (ponto laranja e contagem no menu), abre a janela e sai; fechar a janela esconde nela |
 | `mcp/` | servidor MCP: ferramentas (`tools.rs`), barreira de rede (`gate.rs`) e a sonda que reconhece outro dumb.db na porta (`knock.rs`) |
 | `headless.rs` | `dumb-db --headless`: abre o mesmo `App` e o servidor MCP sem Tauri nem GTK ([MCP](mcp.md#rodar-sem-janela)) |
 

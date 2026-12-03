@@ -8,10 +8,11 @@ pub mod err;
 pub mod headless;
 pub mod mcp;
 pub mod store;
+mod tray;
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, Manager, Url};
+use tauri::{AppHandle, Emitter, Manager, Url, WindowEvent};
 
 struct Tauri(AppHandle);
 
@@ -42,10 +43,21 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             let state = tauri::async_runtime::block_on(app::App::open(&dir))?;
             state.bus.on(Arc::new(Tauri(app.handle().clone())));
+            if let Ok(t) = tray::build(app.handle()) {
+                state.bus.on(t);
+            }
             let state = Arc::new(state);
             tauri::async_runtime::spawn(mcp::boot(state.clone()));
             app.manage(state);
             Ok(())
+        })
+        .on_window_event(|w, e| {
+            if let WindowEvent::CloseRequested { api, .. } = e
+                && w.app_handle().tray_by_id("main").is_some()
+            {
+                api.prevent_close();
+                let _ = w.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             cmd::conns,
