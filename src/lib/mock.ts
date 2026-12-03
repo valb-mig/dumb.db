@@ -374,7 +374,7 @@ export async function handle(cmd: string, a: Record<string, any> = {}): Promise<
       auto = !!a.on
       return auto
     case "asks":
-      return asks
+      return [...asks]
     case "decide": {
       const i = asks.findIndex((x) => x.id === a.id)
       if (i >= 0) asks.splice(i, 1)

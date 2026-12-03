@@ -2,7 +2,7 @@
 
 O dumb.db serve MCP (Streamable HTTP) em `127.0.0.1:7433`, de dois jeitos:
 
-- **Com a janela**: o app sobe o servidor quando abre. Liga, desliga e troca o token em **Configurações** (engrenagem no fim da barra lateral). A tela **Agente** fica com a fila de aprovação e a atividade.
+- **Com a janela**: o app sobe o servidor quando abre. Liga, desliga e troca o token em **Configurações** (engrenagem no fim da barra lateral). Pedido de aprovação aparece como notificação no canto inferior direito, empilhada e em qualquer aba; clicar abre o comando completo, editável, com **Aprovar** e **Recusar**. A tela **Agente** mostra a atividade, separada por dia.
 - **Sem janela**: `dumb-db --headless` sobe o mesmo servidor sem abrir o app, para o agente funcionar com a janela fechada. Ver [rodar sem janela](#rodar-sem-janela).
 
 ```sh
@@ -46,7 +46,7 @@ As senhas das conexões vêm do keyring do sistema (Secret Service, o gnome-keyr
 - Com a janela aberta primeiro, o serviço espera e tenta a porta de novo a cada 10 s.
 - Token e Modo auto ficam no `app.db` e valem para os dois na hora: "gerar outro" na janela derruba o token antigo também no serviço.
 - A fila é de cada processo: com o serviço atendendo, a janela não vê os pedidos que esperam aprovação. Para aprovar pela janela, pare o serviço e clique "tentar de novo" em Configurações.
-- A atividade fica no `app.db` (as últimas 200 chamadas), então a tela **Agente** da janela mostra o que o serviço atendeu.
+- A atividade fica no `app.db` (as últimas 200 chamadas), então a tela **Agente** da janela mostra o que o serviço atendeu; sem evento entre processos, ela relê a cada 2 s enquanto o serviço atende.
 
 ## Ferramentas
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { Asks } from "@/features/agent/asks"
 import { Side } from "@/features/conn/side"
 import { Migrate } from "@/features/migrate/dialog"
 import { Prefs } from "@/features/prefs/dialog"
@@ -113,7 +114,8 @@ export function App() {
       </div>
       <Migrate />
       <Prefs />
-      <Toaster position="bottom-right" theme="dark" />
+      <Toaster position="bottom-right" theme="dark" visibleToasts={4} />
+      <Asks />
     </TooltipProvider>
   )
 }
