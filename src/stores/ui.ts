@@ -20,6 +20,8 @@ interface State {
   setPrefs: (v: boolean) => void
   show: (p: Panel) => void
   toggle: (p?: Panel) => void
+  fold: () => void
+  fit: () => void
   stat: (tab: string, s: Stat | null) => void
   pin: (key: string) => void
 }
@@ -39,6 +41,10 @@ const keep = (k: string, v: unknown) => {
   } catch {}
 }
 
+export const slim = "(width < 48rem)"
+
+const narrow = () => matchMedia(slim).matches
+
 export const pinKey = (conn: string, db: string, table: string) => `${conn}/${db}/${table}`
 
 export const useUi = create<State>((set, get) => ({
@@ -49,15 +55,19 @@ export const useUi = create<State>((set, get) => ({
   prefs: false,
   setPrefs: (prefs) => set({ prefs }),
   show: (panel) => {
-    keep("side", true)
+    if (!narrow()) keep("side", true)
     set({ panel, side: true })
   },
   toggle: (p) => {
     const { panel, side, show } = get()
     if (p && p !== panel) return show(p)
-    keep("side", !side)
+    if (!narrow()) keep("side", !side)
     set({ side: !side })
   },
+  fold: () => {
+    if (get().side && narrow()) set({ side: false })
+  },
+  fit: () => set({ side: !narrow() && read("side", true) }),
   stat: (tab, s) =>
     set((st) => {
       const stats = { ...st.stats }

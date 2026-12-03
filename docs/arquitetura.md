@@ -39,3 +39,7 @@ Tabela sem transação (MyISAM) chega com `tx: false`. Nela o `ROLLBACK` não de
 | `components/ui` | shadcn |
 | `lib/ipc.ts` | chamadas tipadas ao backend |
 | `stores/` | estado (zustand) |
+
+### Janela estreita
+
+A janela vai até 360 × 400. Abaixo de `md` (768px) a sidebar vira gaveta sobre o conteúdo: abrir uma aba ou clicar fora recolhe, e a escolha de deixá-la aberta ou fechada na janela larga não muda (`stores/ui.ts`). Dentro de `<main>` cada tela responde à própria largura por container query (`@max-md:`, `@max-xl:`...), não ao viewport, porque a largura útil depende da sidebar. Diálogos são `fixed` e usam o viewport (`max-md:`).

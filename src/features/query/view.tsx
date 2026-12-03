@@ -136,16 +136,18 @@ export function QueryView({ tab, on, onDirty }: { tab: Q; on: boolean; onDirty: 
             view={(v) => (ed.current = v)}
           />
         </div>
-        <div className="flex h-11 shrink-0 items-center gap-2 px-4">
+        <div className="flex h-11 shrink-0 items-center gap-2 px-4 @max-md:px-2">
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<button className="flex h-7 items-center gap-2 rounded-md px-2 text-[12.5px] hover:bg-hover aria-expanded:bg-hover" />}
+              render={
+                <button className="flex h-7 min-w-0 items-center gap-2 rounded-md px-2 text-[12.5px] whitespace-nowrap hover:bg-hover aria-expanded:bg-hover" />
+              }
             >
               <Dot color={color(conn)} />
-              <span className="font-medium">{conn.name}</span>
-              <span className="text-faint">/</span>
-              <span className="text-muted-foreground">{tab.db ?? "—"}</span>
-              <ChevronDown className="size-3.5 text-faint" />
+              <span className="truncate font-medium @max-md:hidden">{conn.name}</span>
+              <span className="text-faint @max-md:hidden">/</span>
+              <span className="truncate text-muted-foreground">{tab.db ?? "—"}</span>
+              <ChevronDown className="size-3.5 shrink-0 text-faint" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52">
               {(live?.dbs ?? []).map((d) => (
@@ -156,7 +158,7 @@ export function QueryView({ tab, on, onDirty }: { tab: Q; on: boolean; onDirty: 
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <div className="ml-auto flex">
+          <div className="ml-auto flex shrink-0">
             <Button size="sm" onClick={() => run(null)} disabled={busy} className="rounded-r-none">
               <Play className="size-3" />
               Executar

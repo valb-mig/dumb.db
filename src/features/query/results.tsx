@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 
 import type { Col, Conn, Grid as Data } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { sideways } from "@/lib/wheel"
 
 import { Sheet } from "./sheet"
 
@@ -53,12 +54,15 @@ export function Results({ list, error, conn, db, on, dirty, onPick, onSaved, onD
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {list.length > 1 && (
-        <div className="flex h-9 shrink-0 items-center gap-4 border-b px-4 text-[12.5px]">
+        <div
+          onWheel={sideways}
+          className="flex h-9 shrink-0 items-center gap-4 overflow-x-auto border-b px-4 text-[12.5px] whitespace-nowrap [scrollbar-width:none]"
+        >
           {list.map((x, j) => (
             <button
               key={j}
               onClick={() => j !== i && (!dirty || confirm("Descartar as alterações pendentes?")) && setI(j)}
-              className={cn("flex items-baseline gap-1.5 text-faint hover:text-foreground", i === j && "text-foreground")}
+              className={cn("flex shrink-0 items-baseline gap-1.5 text-faint hover:text-foreground", i === j && "text-foreground")}
             >
               {name(x, j)}
               <span className="font-mono text-[10.5px] text-faint">

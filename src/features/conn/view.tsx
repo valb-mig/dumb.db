@@ -48,7 +48,7 @@ function Field({ label, children, className }: { label: string; children: ReactN
   )
 }
 
-const input = "h-8 rounded-md border bg-card px-2.5 font-mono text-[12.5px] outline-none focus:border-strong"
+const input = "h-8 min-w-0 rounded-md border bg-card px-2.5 font-mono text-[12.5px] outline-none focus:border-strong"
 
 function Head({ children, right }: { children: string; right?: ReactNode }) {
   return (
@@ -114,11 +114,11 @@ export function ConnView({ tab }: { tab: T }) {
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
-      <div className="mx-auto max-w-6xl px-8 py-6">
+      <div className="mx-auto max-w-6xl px-8 py-6 @max-md:px-4">
         <div className="mb-8 flex items-center gap-3">
-          <Dot color={c.color ?? gray} className="size-2" />
-          <input value={c.name} onChange={(e) => up({ name: e.target.value })} className="bg-transparent text-[17px] font-medium outline-none" />
-          <div className="ml-auto flex gap-2">
+          <Dot color={c.color ?? gray} className="size-2 shrink-0" />
+          <input value={c.name} onChange={(e) => up({ name: e.target.value })} className="min-w-0 flex-1 bg-transparent text-[17px] font-medium outline-none" />
+          <div className="flex shrink-0 gap-2">
             <Button variant="ghost" onClick={() => (setC(saved ?? blank()), setPass(""))} disabled={!dirty} className="text-muted-foreground">
               Descartar
             </Button>
@@ -127,7 +127,7 @@ export function ConnView({ tab }: { tab: T }) {
             </Button>
           </div>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-14">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-14 @max-3xl:grid-cols-1 @max-3xl:gap-10">
           <section>
             <Head>Geral</Head>
             <div className="flex flex-col gap-4">
@@ -150,7 +150,7 @@ export function ConnView({ tab }: { tab: T }) {
                 </Field>
               ) : (
                 <>
-                  <div className="grid grid-cols-[1fr_120px] gap-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3 @max-sm:grid-cols-[minmax(0,1fr)_80px]">
                     <Field label="Host">
                       <input value={c.host} onChange={(e) => up({ host: e.target.value })} className={input} spellCheck={false} />
                     </Field>
@@ -166,7 +166,7 @@ export function ConnView({ tab }: { tab: T }) {
                       <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={saved ? "••••••••••" : ""} className={input} />
                     </Field>
                   </div>
-                  <div className="grid grid-cols-[1fr_120px] gap-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3 @max-sm:grid-cols-[minmax(0,1fr)_80px]">
                     <Field label={c.engine === "postgres" ? "Banco" : "Banco padrão"}>
                       <input
                         value={c.db ?? ""}
@@ -201,8 +201,8 @@ export function ConnView({ tab }: { tab: T }) {
                   ))}
                 </div>
               </Field>
-              <div className="flex items-center gap-3 pt-1">
-                <Button variant="outline" size="sm" onClick={test} disabled={probe === "busy"}>
+              <div className="flex min-w-0 items-center gap-3 pt-1">
+                <Button variant="outline" size="sm" className="shrink-0" onClick={test} disabled={probe === "busy"}>
                   Testar conexão
                 </Button>
                 {probe === "busy" && <Loader2 className="size-3.5 animate-spin text-faint" />}
@@ -220,13 +220,13 @@ export function ConnView({ tab }: { tab: T }) {
             <div className="mt-10">
               <Head right={<span className="text-[11.5px] text-faint">o agente recebe ••••</span>}>Colunas sensíveis</Head>
               {c.mask.map((s) => (
-                <div key={`${s.db}.${s.table}.${s.col}`} className="flex h-9 items-center gap-2 border-t border-line font-mono text-[12px]">
-                  <EyeOff className="size-3.5 text-sensitive" />
-                  <span className="text-faint">
+                <div key={`${s.db}.${s.table}.${s.col}`} className="flex h-9 min-w-0 items-center gap-2 border-t border-line font-mono text-[12px]">
+                  <EyeOff className="size-3.5 shrink-0 text-sensitive" />
+                  <span className="truncate text-faint">
                     {s.db}.{s.table}.
                   </span>
-                  <span className="-ml-2">{s.col}</span>
-                  <button onClick={() => up({ mask: c.mask.filter((x) => x !== s) })} className="ml-auto text-faint hover:text-foreground">
+                  <span className="-ml-2 shrink-0">{s.col}</span>
+                  <button onClick={() => up({ mask: c.mask.filter((x) => x !== s) })} className="ml-auto shrink-0 text-faint hover:text-foreground">
                     <X className="size-3.5" />
                   </button>
                 </div>

@@ -13,7 +13,7 @@ export function Pane({ onDirty }: { onDirty: (tab: string, d: boolean) => void }
 
   if (!tabs.length)
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-faint">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-faint">
         <p className="text-[13px]">Abra uma tabela ou comece uma consulta.</p>
         {cur && (
           <button

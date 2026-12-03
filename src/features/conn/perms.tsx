@@ -16,13 +16,16 @@ export function Matrix({ r, set }: { r: Rules; set: (r: Rules) => void }) {
 
   return (
     <div className="text-[13px]">
-      <div className="grid h-8 grid-cols-[1fr_72px_72px] items-center text-[11px] text-faint">
+      <div className="grid h-8 grid-cols-[minmax(0,1fr)_72px_72px] items-center text-[11px] text-faint @max-sm:grid-cols-[minmax(0,1fr)_56px_56px]">
         <span />
         <span className="text-center">Eu</span>
         <span className="text-center">Agente</span>
       </div>
       {ops.map((k) => (
-        <div key={k} className="grid h-10 grid-cols-[1fr_72px_72px] items-center border-t border-line">
+        <div
+          key={k}
+          className="grid min-h-10 grid-cols-[minmax(0,1fr)_72px_72px] items-center border-t border-line py-1.5 @max-sm:grid-cols-[minmax(0,1fr)_56px_56px]"
+        >
           <span>
             <span className="capitalize">{k}</span>
             {k === "alter" && <span className="ml-2 text-[11.5px] text-faint">DDL e não classificados</span>}
@@ -37,7 +40,10 @@ export function Matrix({ r, set }: { r: Rules; set: (r: Rules) => void }) {
       ))}
       <div className="h-3" />
       {flags.map(([k, label]) => (
-        <div key={k} className="grid h-10 grid-cols-[1fr_72px_72px] items-center border-t border-line">
+        <div
+          key={k}
+          className="grid min-h-10 grid-cols-[minmax(0,1fr)_72px_72px] items-center border-t border-line py-1.5 @max-sm:grid-cols-[minmax(0,1fr)_56px_56px]"
+        >
           <span>
             {label}
             {k === "approve" && <span className="ml-2 text-[11.5px] text-faint">consultas e escritas</span>}
@@ -75,7 +81,7 @@ function Mini({ r, set }: { r: Rules; set: (r: Rules) => void }) {
           </span>
         ))}
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-x-6">
+      <div className="mt-2 grid grid-cols-2 gap-x-6 @max-md:grid-cols-1">
         {flags.map(([k, label]) => (
           <span key={k} className="flex h-8 items-center text-muted-foreground">
             {label}
@@ -101,9 +107,9 @@ export function PerDb({ dbs, policy, set }: { dbs: string[]; policy: Policy; set
         const r = policy.dbs[db]
         return (
           <div key={db} className="border-t border-line">
-            <div className="flex h-10 items-center gap-2 text-[13px]">
-              <span className="font-mono text-[12.5px]">{db}</span>
-              <div className="ml-auto flex rounded-md bg-card p-0.5 text-[12px]">
+            <div className="flex h-10 min-w-0 items-center gap-2 text-[13px]">
+              <span className="truncate font-mono text-[12.5px]">{db}</span>
+              <div className="ml-auto flex shrink-0 rounded-md bg-card p-0.5 text-[12px]">
                 {[false, true].map((v) => (
                   <button key={String(v)} onClick={() => own(db, v)} className={cn("rounded px-2 py-0.5 text-faint", !!r === v && "bg-raised text-foreground")}>
                     {v ? "Personalizar" : "Herdar"}

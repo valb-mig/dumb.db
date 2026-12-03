@@ -44,7 +44,7 @@ export function Toolbar(p: Props) {
   const [f, setF] = useState(p.filter)
 
   return (
-    <div className="flex h-11 shrink-0 items-center gap-3 border-b px-4">
+    <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2 @max-md:px-3">
       <div className="flex gap-3 text-[13px]">
         {(["data", "shape"] as const).map((m) => (
           <button key={m} onClick={() => p.setMode(m)} className={cn("text-faint hover:text-foreground", p.mode === m && "text-foreground")}>
@@ -54,7 +54,7 @@ export function Toolbar(p: Props) {
       </div>
       {p.mode === "data" && (
         <>
-          <label className="flex h-7 w-full max-w-sm items-center gap-2 rounded-md border bg-card px-2 focus-within:border-strong">
+          <label className="flex h-7 max-w-sm min-w-0 flex-1 items-center gap-2 rounded-md border bg-card px-2 focus-within:border-strong @max-xl:order-last @max-xl:max-w-none @max-xl:basis-full">
             <Filter className="size-3.5 shrink-0 text-faint" />
             <input
               value={f}
@@ -63,7 +63,7 @@ export function Toolbar(p: Props) {
               onBlur={() => f !== p.filter && p.onFilter(f)}
               placeholder="WHERE"
               spellCheck={false}
-              className="w-full bg-transparent font-mono text-[12px] outline-none placeholder:text-faint"
+              className="w-full min-w-0 bg-transparent font-mono text-[12px] outline-none placeholder:text-faint"
             />
           </label>
           <div className="ml-auto flex items-center gap-1">
@@ -79,9 +79,9 @@ export function Toolbar(p: Props) {
             <Icon tip="Página anterior" onClick={() => p.onPage(-1)} off={p.from <= 1}>
               <ChevronLeft />
             </Icon>
-            <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
+            <span className="font-mono text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">
               {p.to ? `${count(p.from)}–${count(p.to)}` : "0"}
-              {p.total != null && <span className="text-faint"> de {count(Math.max(p.total, p.to))}</span>}
+              {p.total != null && <span className="text-faint @max-md:hidden"> de {count(Math.max(p.total, p.to))}</span>}
             </span>
             <Icon tip="Próxima página" onClick={() => p.onPage(1)} off={!p.more}>
               <ChevronRight />

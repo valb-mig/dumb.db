@@ -31,9 +31,9 @@ type Kind = "conn" | "file" | "text"
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid min-h-8 grid-cols-[96px_1fr] items-center gap-4">
+    <div className="grid min-h-8 shrink-0 grid-cols-[96px_minmax(0,1fr)] items-center gap-4 max-md:grid-cols-1 max-md:gap-1.5">
       <span className="text-[12.5px] text-muted-foreground">{label}</span>
-      <div className="flex min-w-0 items-center gap-4">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">{children}</div>
     </div>
   )
 }
@@ -153,11 +153,11 @@ export function Migrate() {
     <Dialog open={open} onOpenChange={(v) => !v && !busy && hide()}>
       <DialogContent
         showCloseButton={!busy}
-        className="flex h-[640px] w-[1000px] max-w-[calc(100vw-48px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1000px]"
+        className="flex h-[640px] max-h-[calc(100vh-48px)] w-[1000px] max-w-[calc(100vw-48px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1000px] max-md:max-h-[calc(100vh-24px)] max-md:max-w-[calc(100vw-24px)]"
       >
-        <div className="border-b px-5 py-4">
+        <div className="border-b px-5 py-4 max-md:px-4 max-md:py-3">
           <DialogTitle className="text-[15px] font-medium">Migrar dados</DialogTitle>
-          <p className="mt-1 flex items-center gap-2 text-[12.5px] text-muted-foreground">
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted-foreground">
             <Dot color={color(src)} />
             {src.name}
             <span className="text-faint">/</span>
@@ -178,11 +178,11 @@ export function Migrate() {
           </p>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[340px_1fr]">
-          <div className="flex min-h-0 flex-col border-r">
+        <div className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)] max-md:grid-cols-1 max-md:grid-rows-2">
+          <div className="flex min-h-0 flex-col border-r max-md:border-r-0 max-md:border-b">
             <Pick conn={src.id} dbs={live[src.id]?.dbs ?? [sel.db]} sel={sel} setSel={setSel} />
           </div>
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-5">
+          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-5 max-md:px-4 max-md:py-4">
             <Row label="Banco">
               <Tick on={o.drop_db} set={(v) => setO({ ...o, drop_db: v })}>
                 Eliminar
@@ -201,7 +201,7 @@ export function Migrate() {
             </Row>
             <div className="h-px bg-border" />
             <Row label="Dados">
-              <Choice value={o.how} items={modes} onChange={(how) => setO({ ...o, how })} className="w-72" />
+              <Choice value={o.how} items={modes} onChange={(how) => setO({ ...o, how })} className="w-72 max-w-full" />
             </Row>
             <Row label="INSERT máximo">
               <label className="flex h-8 items-center rounded-md border bg-card pr-2.5 focus-within:border-strong">
@@ -256,7 +256,7 @@ export function Migrate() {
                       {c.name}
                     </>,
                   ])}
-                  className="w-56"
+                  className="w-56 max-w-full"
                 />
                 <input
                   value={to.db}
@@ -264,7 +264,7 @@ export function Migrate() {
                   list="migrate-dbs"
                   placeholder="banco"
                   spellCheck={false}
-                  className="h-8 w-44 rounded-md border bg-card px-2.5 font-mono text-[12.5px] outline-none focus:border-strong"
+                  className="h-8 w-44 max-w-full min-w-0 rounded-md border bg-card px-2.5 font-mono text-[12.5px] outline-none focus:border-strong"
                 />
                 <datalist id="migrate-dbs">
                   {dbs.map((d) => (
@@ -298,12 +298,12 @@ export function Migrate() {
 
         {phase !== "idle" && <Progress order={sel.tables} items={items} />}
 
-        <div className="flex h-14 shrink-0 items-center gap-2 border-t px-5">
-          <span className="text-[12.5px] text-muted-foreground">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-t px-5 max-md:px-4">
+          <span className="truncate text-[12.5px] text-muted-foreground">
             {n} {n === 1 ? "tabela" : "tabelas"}
             {bytes > 0 && <span className="text-faint"> · {size(bytes)}</span>}
           </span>
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex shrink-0 gap-2">
             {busy ? (
               <Button variant="ghost" onClick={() => job && ipc.cancel(job)} className="text-muted-foreground">
                 Cancelar

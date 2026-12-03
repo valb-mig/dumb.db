@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import { useAgent } from "@/stores/agent"
 import { useConns } from "@/stores/conns"
 import { nextQuery, useTabs } from "@/stores/tabs"
-import { useUi } from "@/stores/ui"
+import { slim, useUi } from "@/stores/ui"
 
 import { Pane } from "./pane"
 import { Rail } from "./rail"
@@ -28,6 +28,7 @@ const last = () => {
 export function App() {
   const [dirty, setDirty] = useState<Record<string, boolean>>({})
   const side = useUi((s) => s.side)
+  const fold = useUi((s) => s.fold)
   const onDirty = useCallback((tab: string, d: boolean) => setDirty((s) => (s[tab] === d ? s : { ...s, [tab]: d })), [])
 
   useEffect(() => {
@@ -61,6 +62,17 @@ export function App() {
   )
 
   useEffect(() => {
+    const q = matchMedia(slim)
+    const fit = () => useUi.getState().fit()
+    q.addEventListener("change", fit)
+    const off = useTabs.subscribe(() => useUi.getState().fold())
+    return () => {
+      q.removeEventListener("change", fit)
+      off()
+    }
+  }, [])
+
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return
       const { tabs, active, open, close } = useTabs.getState()
@@ -84,14 +96,20 @@ export function App() {
 
   return (
     <TooltipProvider delay={500}>
-      <div className={cn("grid h-screen grid-rows-[minmax(0,1fr)_auto]", side ? "grid-cols-[48px_264px_minmax(0,1fr)]" : "grid-cols-[48px_minmax(0,1fr)]")}>
+      <div
+        className={cn(
+          "relative grid h-screen grid-cols-[48px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]",
+          side && "md:grid-cols-[48px_264px_minmax(0,1fr)]",
+        )}
+      >
         <Rail />
         {side && <Side />}
-        <main className="flex min-h-0 min-w-0 flex-col">
+        <main className="@container flex min-h-0 min-w-0 flex-col">
           <Tabs dirty={dirty} />
           <Pane onDirty={onDirty} />
         </main>
         <Status />
+        {side && <div onClick={fold} className="absolute top-0 right-0 bottom-7 left-12 z-30 bg-black/50 md:hidden" />}
       </div>
       <Migrate />
       <Prefs />

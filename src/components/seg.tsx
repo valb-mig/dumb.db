@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 
 export function Seg<T extends string | boolean>({ value, items, onChange }: { value: T; items: [T, ReactNode][]; onChange: (v: T) => void }) {
   return (
-    <div className="flex w-fit rounded-md bg-card p-0.5 text-[12.5px]">
+    <div className="flex w-fit max-w-full flex-wrap rounded-md bg-card p-0.5 text-[12.5px]">
       {items.map(([v, label]) => (
         <button
           key={String(v)}

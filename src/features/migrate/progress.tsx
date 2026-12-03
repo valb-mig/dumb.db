@@ -16,7 +16,7 @@ export function Progress({ order, items }: { order: string[]; items: Record<stri
         const it = items[t]
         const pct = it?.total ? Math.min(100, (it.done / it.total) * 100) : it?.state === "done" ? 100 : 0
         return (
-          <div key={t} className="grid h-7 grid-cols-[16px_minmax(0,220px)_1fr_auto] items-center gap-3 text-[12.5px]">
+          <div key={t} className="grid h-7 grid-cols-[16px_minmax(0,220px)_minmax(0,1fr)_auto] items-center gap-3 text-[12.5px]">
             {!it ? (
               <Circle className="size-3 text-faint" />
             ) : it.state === "done" ? (

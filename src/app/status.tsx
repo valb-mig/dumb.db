@@ -29,21 +29,21 @@ export function Status() {
   const db = tab && "db" in tab && tab.db ? tab.db : id ? dbs[id] : null
 
   return (
-    <footer className="col-span-full flex h-7 items-center gap-3 border-t bg-rail px-4 text-xs text-muted-foreground">
+    <footer className="col-span-full flex h-7 min-w-0 items-center gap-3 border-t bg-rail px-4 text-xs whitespace-nowrap text-muted-foreground max-sm:px-3">
       {c && (
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <Dot color={color(c)} />
-          <span className="font-medium text-foreground">{c.name}</span>
+          <span className="truncate font-medium text-foreground">{c.name}</span>
           {db && (
             <>
               <span className="text-faint">/</span>
-              <span>{db}</span>
+              <span className="truncate">{db}</span>
             </>
           )}
         </span>
       )}
       {stat && (
-        <span className="ml-auto font-mono text-[11px]">
+        <span className="ml-auto shrink-0 font-mono text-[11px]">
           {stat.rows.toLocaleString("pt-BR")} linhas · {(stat.ms / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 3 })} s
         </span>
       )}
@@ -59,7 +59,7 @@ function Out({ conn, src, name }: { conn: string; src: Src; name: string }) {
         render={
           <button
             title="Exportar"
-            className="-mr-2 flex size-6 items-center justify-center rounded text-faint hover:bg-hover hover:text-foreground aria-expanded:bg-hover"
+            className="-mr-2 flex size-6 shrink-0 items-center justify-center rounded text-faint hover:bg-hover hover:text-foreground aria-expanded:bg-hover"
           />
         }
       >

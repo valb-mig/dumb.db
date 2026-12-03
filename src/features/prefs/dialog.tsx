@@ -129,11 +129,11 @@ export function Prefs() {
 
   return (
     <Dialog open={open} onOpenChange={setPrefs}>
-      <DialogContent className="flex w-[560px] max-w-[calc(100vw-48px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[560px]">
+      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[560px] max-w-[calc(100vw-48px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[560px] max-md:max-w-[calc(100vw-24px)]">
         <div className="border-b px-5 py-4">
           <DialogTitle className="text-[15px] font-medium">Configurações</DialogTitle>
         </div>
-        <div className="flex flex-col gap-6 px-5 py-5">
+        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-5 py-5 max-md:px-4">
           <Server />
           <div className="border-t border-line" />
           <Auto />

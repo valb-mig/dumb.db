@@ -30,17 +30,18 @@ export function Changes({
   if (!n) return null
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex justify-center">
-      <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-strong bg-popover p-1 pl-3 shadow-[0_8px_24px_rgba(0,0,0,.45)]">
-        <span className="mr-2 flex items-center gap-2 text-[13px]">
+    <div className="pointer-events-none absolute inset-x-3 bottom-5 z-30 flex justify-center">
+      <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-lg border border-strong bg-popover p-1 pl-3 whitespace-nowrap shadow-[0_8px_24px_rgba(0,0,0,.45)]">
+        <span className="mr-2 flex items-center gap-2 text-[13px] @max-sm:mr-1">
           <span className="size-1.5 rounded-full bg-pending" />
-          {n} {n === 1 ? "alteração" : "alterações"}
+          {n}
+          <span className="@max-sm:hidden">{n === 1 ? "alteração" : "alterações"}</span>
         </span>
         {!tx && (
           <Tooltip>
             <TooltipTrigger render={<span className="mr-2 flex items-center gap-1 text-[12px] text-pending" />}>
               <TriangleAlert className="size-3.5" />
-              sem transação
+              <span className="@max-xl:hidden">sem transação</span>
             </TooltipTrigger>
             <TooltipContent className="max-w-72">
               Tabela sem transação (MyISAM, por exemplo). As linhas são conferidas antes de gravar, mas se algo falhar no meio, o que veio antes fica gravado.
