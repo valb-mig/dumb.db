@@ -45,7 +45,8 @@ As senhas das conexões vêm do keyring do sistema (Secret Service, o gnome-keyr
 - Quem sobe primeiro fica com a porta. Abrindo a janela com o serviço rodando, Configurações e a tela Agente mostram "MCP rodando em background (serviço dumb-db)" em vez de erro; a janela não tenta derrubar o serviço.
 - Com a janela aberta primeiro, o serviço espera e tenta a porta de novo a cada 10 s.
 - Token e Modo auto ficam no `app.db` e valem para os dois na hora: "gerar outro" na janela derruba o token antigo também no serviço.
-- Fila e atividade são de cada processo: com o serviço atendendo, a janela não vê os pedidos do agente. Para aprovar pela janela, pare o serviço e clique "tentar de novo" em Configurações.
+- A fila é de cada processo: com o serviço atendendo, a janela não vê os pedidos que esperam aprovação. Para aprovar pela janela, pare o serviço e clique "tentar de novo" em Configurações.
+- A atividade fica no `app.db` (as últimas 200 chamadas), então a tela **Agente** da janela mostra o que o serviço atendeu.
 
 ## Ferramentas
 
@@ -82,4 +83,4 @@ Respostas: `consultar` devolve `{ state: "done", results: [...] }` e `executar` 
 
 ## Testes
 
-`src-tauri/tests/mcp.rs` sobe o servidor de verdade e conversa com ele por um cliente MCP: token errado, navegador, tailnet e proxy recusados, máscara com alias, filtro por coluna sensível, LIMIT, delete desligado, aprovação e recusa, `SELECT` na fila com `LIMIT` posto pelo usuário, edição que quebra as regras do agente, Modo auto, banco bloqueado alcançado por `outro.tabela` ou `USE`, pedido que expira e o serviço sem janela dividindo dados, token e Modo auto com a janela.
+`src-tauri/tests/mcp.rs` sobe o servidor de verdade e conversa com ele por um cliente MCP: token errado, navegador, tailnet e proxy recusados, máscara com alias, filtro por coluna sensível, LIMIT, delete desligado, aprovação e recusa, `SELECT` na fila com `LIMIT` posto pelo usuário, edição que quebra as regras do agente, Modo auto, banco bloqueado alcançado por `outro.tabela` ou `USE`, pedido que expira e o serviço sem janela dividindo dados, token, Modo auto e atividade com a janela.

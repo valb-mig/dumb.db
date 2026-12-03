@@ -1,6 +1,6 @@
 pub mod guard;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::cell::Cell;
 use super::perm::Op;
@@ -82,7 +82,7 @@ impl From<Outcome> for Reply {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Note {
     pub at: u64,
     pub client: String,

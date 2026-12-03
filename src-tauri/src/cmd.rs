@@ -142,5 +142,5 @@ pub async fn decide(app: S<'_>, id: String, ok: bool, sql: Option<String>) -> Re
 
 #[tauri::command]
 pub async fn notes(app: S<'_>) -> Result<Vec<Note>> {
-    Ok(app.notes().await)
+    app.notes().await
 }

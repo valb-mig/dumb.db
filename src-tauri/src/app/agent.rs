@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -29,13 +29,12 @@ Peça ao usuário para ligar o Modo auto (Configurações do dumb.db) ou desliga
 pub struct Desk {
     asks: Mutex<Vec<(Ask, watch::Sender<Option<Reply>>)>>,
     done: Mutex<HashMap<String, Reply>>,
-    notes: Mutex<VecDeque<Note>>,
     ttl: AtomicU64,
 }
 
 impl Default for Desk {
     fn default() -> Self {
-        Desk { asks: Mutex::default(), done: Mutex::default(), notes: Mutex::default(), ttl: AtomicU64::new(TTL.as_millis() as u64) }
+        Desk { asks: Mutex::default(), done: Mutex::default(), ttl: AtomicU64::new(TTL.as_millis() as u64) }
     }
 }
 
@@ -104,10 +103,7 @@ fn masked(c: &Conn, db: Option<&str>, g: &Grid) -> Vec<bool> {
 impl App {
     async fn note(&self, client: &str, tool: &str, conn: &str, db: Option<&str>, text: &str, tag: Option<String>, bad: bool) {
         let n = Note { at: now(), client: client.into(), tool: tool.into(), conn: conn.into(), db: db.map(str::to_string), text: text.into(), tag: tag.clone(), bad };
-        let mut q = self.desk.notes.lock().await;
-        q.push_front(n);
-        q.truncate(200);
-        drop(q);
+        let _ = self.store.log(&n).await;
         self.bus.emit(Event::Agent { tool: tool.into(), conn: conn.into(), note: tag.unwrap_or_default() });
     }
 
@@ -344,8 +340,8 @@ impl App {
         self.desk.asks.lock().await.iter().map(|(a, _)| a.clone()).collect()
     }
 
-    pub async fn notes(&self) -> Vec<Note> {
-        self.desk.notes.lock().await.iter().cloned().collect()
+    pub async fn notes(&self) -> Result<Vec<Note>> {
+        self.store.logs().await
     }
 
     pub async fn decide(&self, id: &str, ok: bool, sql: Option<String>) -> Result<Outcome> {

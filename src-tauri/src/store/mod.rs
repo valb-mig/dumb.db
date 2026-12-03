@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 
+use crate::domain::agent::Note;
 use crate::domain::conn::Conn;
 use crate::err::{Error, Result};
 
@@ -12,10 +13,12 @@ const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS conns (id TEXT PRIMARY KEY, pos INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, conn TEXT NOT NULL, db TEXT, sql TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')), ms INTEGER, ok INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS history_conn ON history (conn, id DESC);
 ";
 
 const OLD: &str = "com.valbmig.dumpdb";
+const KEEP: i64 = 200;
 
 pub fn adopt(dir: &Path) {
     let old = dir.with_file_name(OLD);
@@ -108,6 +111,18 @@ impl Store {
             .await?)
     }
 
+    pub async fn log(&self, n: &Note) -> Result<()> {
+        let body = serde_json::to_string(n).map_err(|e| Error::Msg(e.to_string()))?;
+        sqlx::query("INSERT INTO notes (body) VALUES (?)").bind(body).execute(&self.pool).await?;
+        sqlx::query("DELETE FROM notes WHERE id <= (SELECT MAX(id) FROM notes) - ?").bind(KEEP).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn logs(&self) -> Result<Vec<Note>> {
+        let rows: Vec<(String,)> = sqlx::query_as("SELECT body FROM notes ORDER BY id DESC").fetch_all(&self.pool).await?;
+        Ok(rows.into_iter().filter_map(|(b,)| serde_json::from_str(&b).ok()).collect())
+    }
+
     pub async fn get(&self, key: &str) -> Result<Option<String>> {
         let row: Option<(String,)> = sqlx::query_as("SELECT value FROM kv WHERE key = ?").bind(key).fetch_optional(&self.pool).await?;
         Ok(row.map(|(v,)| v))
@@ -185,6 +200,32 @@ mod tests {
         let s = Store::open(&dir.join("app.db")).await.unwrap();
         assert_eq!(s.conns().await.unwrap()[0].id, "prod");
         assert!(!old.exists());
+    }
+
+    #[tokio::test]
+    async fn agent_activity_survives_restart_newest_first_and_keeps_the_last_200() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("app.db");
+        let note = |i: u64| Note {
+            at: i,
+            client: "claude-code".into(),
+            tool: "consultar".into(),
+            conn: "acme · prod".into(),
+            db: None,
+            text: format!("SELECT {i}"),
+            tag: None,
+            bad: false,
+        };
+        {
+            let s = Store::open(&path).await.unwrap();
+            for i in 1..=205 {
+                s.log(&note(i)).await.unwrap();
+            }
+        }
+        let all = Store::open(&path).await.unwrap().logs().await.unwrap();
+        assert_eq!(all.len(), 200);
+        assert_eq!(all[0].text, "SELECT 205");
+        assert_eq!(all[199].text, "SELECT 6");
     }
 
     #[tokio::test]

@@ -173,7 +173,7 @@ async fn select_waits_for_approval_and_user_adds_a_limit() {
     assert_eq!(v["state"], "done");
     assert_eq!(v["edited"], sql);
     assert_eq!(v["results"][0]["rows"], json!([["Maria", "••••"]]));
-    assert!(d.app.notes().await.iter().any(|n| n.tag.as_deref().is_some_and(|t| t.starts_with("editado e aprovado")) && n.text == sql));
+    assert!(d.app.notes().await.unwrap().iter().any(|n| n.tag.as_deref().is_some_and(|t| t.starts_with("editado e aprovado")) && n.text == sql));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -231,7 +231,7 @@ async fn refused_write_changes_nothing() {
     d.app.decide(&ask.id, false, None).await.unwrap();
     let (_, out) = task.await.unwrap();
     assert_eq!(serde_json::from_str::<Value>(&out).unwrap(), json!({ "state": "refused" }));
-    let notes = d.app.notes().await;
+    let notes = d.app.notes().await.unwrap();
     assert!(notes.iter().any(|n| n.tag.as_deref() == Some("recusado por você")));
 }
 
@@ -261,7 +261,7 @@ async fn auto_mode_switched_in_the_window_runs_at_once_what_would_wait() {
     assert!(!bad, "{out}");
     assert_eq!(serde_json::from_str::<Value>(&out).unwrap(), json!({ "state": "done", "affected": [1] }));
     assert!(d.app.asks().await.is_empty());
-    assert!(d.app.notes().await.iter().any(|n| n.tag.as_deref().is_some_and(|t| t.starts_with("modo auto"))));
+    assert!(d.app.notes().await.unwrap().iter().any(|n| n.tag.as_deref().is_some_and(|t| t.starts_with("modo auto"))));
 
     window.auto_switch(false).await.unwrap();
     let cc = Arc::new(c);
@@ -397,7 +397,7 @@ fn free() -> u16 {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn service_without_window_shares_data_token_and_auto_mode_with_the_window() {
+async fn service_without_window_shares_data_token_auto_mode_and_activity_with_the_window() {
     let d = desk(true).await;
     mcp::stop(&d.app).await;
     let port = free();
@@ -422,6 +422,10 @@ async fn service_without_window_shares_data_token_and_auto_mode_with_the_window(
     let (bad, out) = call(&c, "consultar", json!({ "conexao": "acme · prod", "sql": "SELECT nome FROM clientes ORDER BY id" })).await;
     assert!(!bad, "{out}");
     assert_eq!(serde_json::from_str::<Value>(&out).unwrap()["results"][0]["rows"][0], json!(["Maria"]));
+    let seen = window.notes().await.unwrap();
+    assert_eq!(seen[0].text, "SELECT nome FROM clientes ORDER BY id");
+    assert_eq!(seen[0].tag.as_deref(), Some("modo auto · 2 linhas"));
+    assert!(seen[1].bad);
 
     assert!(mcp::start(window.clone()).await.is_err());
     let s = mcp::status(&window).await.unwrap();
