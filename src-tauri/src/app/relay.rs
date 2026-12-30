@@ -62,13 +62,15 @@ impl App {
     }
 
     pub async fn follow(self: Arc<Self>) {
-        let mut last = BTreeSet::new();
+        let mut last = (false, BTreeSet::new());
         loop {
             tokio::time::sleep(FOLLOW).await;
+            let served = self.served();
             let ids: BTreeSet<String> = self.posted().await.into_iter().map(|a| a.id).collect();
-            if ids != last {
+            let seen = (served, ids);
+            if seen != last {
                 self.bus.emit(Event::Queue { size: self.asks().await.len() });
-                last = ids;
+                last = seen;
             }
         }
     }

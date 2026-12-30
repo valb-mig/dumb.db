@@ -34,6 +34,7 @@ export const useAgent = create<State>((set, get) => ({
   decide: async (id, ok, sql = null) => {
     try {
       await ipc.decide(id, ok, sql)
+      if (get().open === id) set({ open: null })
     } finally {
       await get().load()
     }

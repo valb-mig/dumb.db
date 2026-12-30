@@ -11,7 +11,7 @@ const Review = lazy(() => import("./review"))
 
 export function Asks() {
   const asks = useAgent((s) => s.asks)
-  const open = useAgent((s) => !!s.open)
+  const open = useAgent((s) => s.asks.some((a) => a.id === s.open))
   const home = useTabs((s) => s.tabs.find((t) => t.id === s.active)?.kind === "agent")
   const asking = useSure((s) => !!s.ask)
   const quiet = home || open || asking
