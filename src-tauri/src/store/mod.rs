@@ -14,8 +14,7 @@ CREATE TABLE IF NOT EXISTS conns (id TEXT PRIMARY KEY, pos INTEGER NOT NULL DEFA
 CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, conn TEXT NOT NULL, db TEXT, sql TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')), ms INTEGER, ok INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS asks (id TEXT PRIMARY KEY, body TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS rulings (id TEXT PRIMARY KEY, ok INTEGER NOT NULL, sql TEXT);
+CREATE TABLE IF NOT EXISTS asks (id TEXT PRIMARY KEY, body TEXT NOT NULL, ok INTEGER, sql TEXT);
 CREATE INDEX IF NOT EXISTS history_conn ON history (conn, id DESC);
 ";
 
@@ -139,7 +138,7 @@ impl Store {
     }
 
     pub async fn posted(&self) -> Result<Vec<Ask>> {
-        let rows: Vec<(String,)> = sqlx::query_as("SELECT body FROM asks ORDER BY rowid").fetch_all(&self.pool).await?;
+        let rows: Vec<(String,)> = sqlx::query_as("SELECT body FROM asks WHERE ok IS NULL ORDER BY rowid").fetch_all(&self.pool).await?;
         Ok(rows.into_iter().filter_map(|(b,)| serde_json::from_str(&b).ok()).collect())
     }
 
@@ -148,27 +147,26 @@ impl Store {
         Ok(())
     }
 
-    pub async fn rule(&self, id: &str, ok: bool, sql: Option<&str>) -> Result<()> {
-        sqlx::query("INSERT OR REPLACE INTO rulings (id, ok, sql) VALUES (?, ?, ?)").bind(id).bind(ok).bind(sql).execute(&self.pool).await?;
-        Ok(())
+    pub async fn rule(&self, id: &str, ok: bool, sql: Option<&str>) -> Result<bool> {
+        let q = "UPDATE asks SET ok = ?, sql = ? WHERE id = ? AND ok IS NULL";
+        Ok(sqlx::query(q).bind(ok).bind(sql).bind(id).execute(&self.pool).await?.rows_affected() > 0)
     }
 
-    pub async fn closed(&self, id: &str) -> Result<bool> {
-        let q = "SELECT 1 FROM asks WHERE id = ?1 UNION ALL SELECT 1 FROM rulings WHERE id = ?1";
-        Ok(sqlx::query(q).bind(id).fetch_optional(&self.pool).await?.is_none())
+    pub async fn claim(&self) -> Result<Vec<Ruling>> {
+        Ok(sqlx::query_as("DELETE FROM asks WHERE ok IS NOT NULL RETURNING id, ok, sql").fetch_all(&self.pool).await?)
     }
 
-    pub async fn unrule(&self, id: &str) -> Result<()> {
-        sqlx::query("DELETE FROM rulings WHERE id = ?").bind(id).execute(&self.pool).await?;
-        Ok(())
+    pub async fn claimed(&self, id: &str) -> Result<bool> {
+        Ok(sqlx::query("SELECT 1 FROM asks WHERE id = ? AND ok IS NOT NULL").bind(id).fetch_optional(&self.pool).await?.is_none())
     }
 
-    pub async fn rulings(&self) -> Result<Vec<Ruling>> {
-        Ok(sqlx::query_as("DELETE FROM rulings RETURNING id, ok, sql").fetch_all(&self.pool).await?)
+    pub async fn withdraw(&self, id: &str) -> Result<bool> {
+        let q = "UPDATE asks SET ok = NULL, sql = NULL WHERE id = ? AND ok IS NOT NULL";
+        Ok(sqlx::query(q).bind(id).execute(&self.pool).await?.rows_affected() > 0)
     }
 
     pub async fn wipe(&self) -> Result<()> {
-        sqlx::raw_sql("DELETE FROM asks; DELETE FROM rulings").execute(&self.pool).await?;
+        sqlx::query("DELETE FROM asks").execute(&self.pool).await?;
         Ok(())
     }
 

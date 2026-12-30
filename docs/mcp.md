@@ -34,13 +34,13 @@ A unit roda com `UMask=0077` e `NoNewPrivileges=yes` e reinicia sozinha se cair 
 
 ### Aprovação
 
-Com a janela aberta, mesmo escondida na bandeja, o pedido que chega ao serviço aparece nela como qualquer outro: cartão, tela Agente e ponto no ícone. O serviço grava o pedido no `app.db`, a janela o lê a cada 2 s e grava só a decisão, e quem executa é o serviço. O resultado da consulta não passa pelo `app.db`.
+Com a janela aberta, mesmo escondida na bandeja, o pedido que chega ao serviço aparece nela como qualquer outro: cartão, tela Agente e ponto no ícone. O serviço grava o pedido no `app.db`, a janela o lê a cada 2 s e grava só a decisão, e quem executa é o serviço, que retira pedido e decisão num passo só. O resultado da consulta não passa pelo `app.db`.
 
-O serviço sabe que há janela por uma trava no arquivo `window.lock`, ao lado do `app.db`. O sistema solta a trava quando a janela fecha ou cai.
+Cada lado sabe do outro por uma trava num arquivo ao lado do `app.db`: `window.lock` da janela e `service.lock` do serviço. O sistema solta a trava quando o processo fecha ou cai. Vale mesmo com o servidor desligado na janela.
 
 Sem janela aberta ninguém vê a fila. O que precisaria de aprovação volta na hora recusado, com a orientação para o agente: pedir ao usuário para abrir o dumb.db, ligar o **Modo auto** ou desligar **Pedir aprovação antes** na conexão. Com o [Modo auto](permissoes.md#modo-auto) ligado, roda. Ele fica no `app.db` e é lido a cada pedido, então ligar na janela vale para o serviço na hora.
 
-Se o serviço cair com um pedido na fila, aprovar na janela avisa que ele não respondeu, e nada é executado.
+Se o serviço cair, os pedidos dele saem da janela. Se ele travar, aprovar avisa em 5 s que ele não respondeu, a decisão é desfeita e o pedido volta para a fila.
 
 ### Senhas
 

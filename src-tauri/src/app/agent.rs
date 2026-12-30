@@ -382,7 +382,6 @@ impl App {
             let i = q.iter().position(|(a, _)| a.id == id).ok_or_else(|| Error::Msg(format!("pedido {id} não encontrado")))?;
             q.remove(i).1
         };
-        let _ = self.store.unpost(id).await;
         let text = edited.as_deref().unwrap_or(&ask.sql);
         let o = if ok { self.run(&c, ask.db.as_deref(), text, ask.limit).await } else { Outcome::Refused };
         let tag = match (o.ok(), edited.is_some()) {

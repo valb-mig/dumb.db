@@ -8,31 +8,45 @@ use crate::bus::Event;
 use crate::domain::agent::{Ask, now};
 use crate::err::{Error, Result};
 
-const LOCK: &str = "window.lock";
+const WINDOW: &str = "window.lock";
+const SERVICE: &str = "service.lock";
 const LOOK: Duration = Duration::from_millis(500);
 const FOLLOW: Duration = Duration::from_secs(2);
 const PATIENCE: Duration = Duration::from_secs(5);
 
 impl App {
-    pub fn sit(&self) -> Result<File> {
+    fn hold(&self, name: &str) -> Result<File> {
         let io = |e: std::io::Error| Error::Msg(e.to_string());
-        let f = File::create(self.dir.join(LOCK)).map_err(io)?;
+        let f = File::create(self.dir.join(name)).map_err(io)?;
         f.lock_shared().map_err(io)?;
         Ok(f)
     }
 
+    fn held(&self, name: &str) -> bool {
+        File::open(self.dir.join(name)).is_ok_and(|f| matches!(f.try_lock(), Err(TryLockError::WouldBlock)))
+    }
+
+    pub fn sit(&self) -> Result<File> {
+        self.hold(WINDOW)
+    }
+
     pub fn watched(&self) -> bool {
-        File::open(self.dir.join(LOCK)).is_ok_and(|f| matches!(f.try_lock(), Err(TryLockError::WouldBlock)))
+        self.held(WINDOW)
+    }
+
+    pub fn served(&self) -> bool {
+        !self.headless && self.held(SERVICE)
     }
 
     pub async fn heed(self: Arc<Self>) {
         let _ = self.store.wipe().await;
+        let _seat = self.hold(SERVICE);
         loop {
             tokio::time::sleep(LOOK).await;
             if self.desk.empty().await {
                 continue;
             }
-            for r in self.store.rulings().await.unwrap_or_default() {
+            for r in self.store.claim().await.unwrap_or_default() {
                 let app = self.clone();
                 tokio::spawn(async move {
                     let ask = app.desk.find(&r.id).await;
@@ -60,7 +74,7 @@ impl App {
     }
 
     pub async fn posted(&self) -> Vec<Ask> {
-        if !self.server.lock().await.away() {
+        if !self.served() {
             return Vec::new();
         }
         let cut = now().saturating_sub(self.desk.life());
@@ -68,18 +82,20 @@ impl App {
     }
 
     pub async fn rule(&self, id: &str, ok: bool, sql: Option<&str>) -> Result<()> {
-        self.store.rule(id, ok, sql).await?;
+        if !self.store.rule(id, ok, sql).await? {
+            return Err(Error::Msg("o pedido não está mais na fila: expirou ou já foi decidido".into()));
+        }
         let end = tokio::time::Instant::now() + PATIENCE;
         while tokio::time::Instant::now() < end {
             tokio::time::sleep(Duration::from_millis(100)).await;
-            if self.store.closed(id).await? {
+            if self.store.claimed(id).await.unwrap_or(false) {
                 return Ok(());
             }
         }
-        self.store.unrule(id).await?;
-        if !self.store.closed(id).await? {
-            return Err(Error::Msg("o serviço do dumb.db não respondeu. Nada foi executado; tente de novo ou reinicie o serviço.".into()));
+        match self.store.withdraw(id).await {
+            Ok(true) => Err(Error::Msg("o serviço do dumb.db não respondeu. Nada foi executado; tente de novo ou reinicie o serviço.".into())),
+            Ok(false) => Ok(()),
+            Err(_) => Err(Error::Msg("não deu para confirmar se o serviço executou o pedido. Veja na atividade antes de repetir.".into())),
         }
-        Ok(())
     }
 }
