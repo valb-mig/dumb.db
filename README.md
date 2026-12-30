@@ -37,7 +37,7 @@ Senhas ficam no keyring do sistema (Secret Service).
 
 ## Agente
 
-Em **Configurações** (engrenagem no fim da barra lateral) está o comando pronto, com o token:
+Em **Agente**, no pé da lateral, está o botão que copia o comando pronto, com o token:
 
 ```sh
 claude mcp add --transport http dumb-db http://127.0.0.1:7433/mcp --header "Authorization: Bearer <token>"

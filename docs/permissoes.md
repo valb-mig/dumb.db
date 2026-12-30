@@ -9,11 +9,11 @@ Dois perfis por conexão: **Eu** (a interface) e **Agente** (MCP). Cada um liga 
 | `delete` | `DELETE`, `TRUNCATE` |
 | `alter` | DDL e tudo que não for classificado (`CALL`, `GRANT`, `SET GLOBAL`, `PRAGMA x = y`, `SELECT ... INTO`) |
 
-Leitura é sempre livre para você. O agente só enxerga conexões com **expor ao agente** ligado. Com **exigir aprovação**, toda consulta e toda escrita do agente espera na fila; só `listar_tabelas` e `descrever_tabela`, que leem o catálogo, passam direto.
+Leitura é sempre livre para você. O agente só enxerga conexões com **Ler** ligado para ele. Com **Pedir aprovação antes**, toda consulta e toda escrita do agente espera na fila; só `listar_tabelas` e `descrever_tabela`, que leem o catálogo, passam direto.
 
 Na fila dá para editar o SQL antes de aprovar, por exemplo para pôr um `LIMIT`. O SQL editado passa pelas mesmas regras do agente (operações ligadas, consulta continua só leitura, coluna sensível fora de filtro); se não passar, o pedido fica na fila. O agente recebe o SQL que rodou no campo `edited`.
 
-Cada banco herda da conexão ou tem regra própria: expor ao agente, exigir aprovação e as operações, para você e para o agente.
+Cada banco herda da conexão ou tem regra própria: ler, pedir aprovação e as operações, para você e para o agente.
 
 ## Regra por banco
 
@@ -32,9 +32,9 @@ O classificador não segue view, função ou trigger que leia outro banco por de
 
 ## Modo auto
 
-Em **Configurações**, o **Modo auto** aprova sozinho tudo que cairia na fila, em todas as conexões. O que está bloqueado continua bloqueado: conexão ou banco não exposto, operação desligada para o agente, controle de transação, escrita por `consultar` e coluna sensível em filtro. Ele não liga nenhuma operação.
+Na tela **Agente**, o **Modo auto** aprova sozinho tudo que cairia na fila, em todas as conexões. O que está bloqueado continua bloqueado: conexão ou banco não exposto, operação desligada para o agente, controle de transação, escrita por `consultar` e coluna sensível em filtro. Ele não liga nenhuma operação.
 
-Fica no SQLite do app (`agent.auto`) e é lido a cada pedido, então vale na hora, inclusive para o servidor rodando sem janela. Com ele ligado, a tela **Agente** mostra o selo "Modo auto" e a atividade marca o que rodou assim com `modo auto ·`.
+Fica no SQLite do app (`agent.auto`) e é lido a cada pedido, então vale na hora, inclusive para o servidor rodando sem janela. Com ele ligado, a atividade marca o que rodou assim com `modo auto ·`.
 
 ## Como o SQL é classificado
 

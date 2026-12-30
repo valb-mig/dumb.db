@@ -2,18 +2,18 @@
 
 O dumb.db serve MCP (Streamable HTTP) em `127.0.0.1:7433`, de dois jeitos:
 
-- **Com a janela**: o app sobe o servidor quando abre. Liga, desliga e troca o token em **Configurações** (engrenagem no fim da barra lateral). Pedido de aprovação aparece como notificação no canto inferior direito, empilhada e em qualquer aba; clicar abre o comando completo, editável, com **Aprovar** e **Recusar**. A tela **Agente** mostra a atividade, separada por dia. Fechar a janela esconde o app na bandeja do sistema: o servidor segue atendendo, o ícone ganha um ponto laranja quando há pedido esperando e o menu dele tem **Abrir dumb.db**, a contagem de pedidos e **Sair**. Sem bandeja no desktop, fechar encerra como antes.
+- **Com a janela**: o app sobe o servidor quando abre. Liga, desliga e troca o token na tela **Agente**, no pé da lateral. Pedido de aprovação aparece como notificação no canto inferior direito, em qualquer aba: **Ver SQL e decidir** abre o comando completo, editável, com **Aprovar** e **Recusar**, e **Depois** guarda o pedido na tela **Agente**, que lista os que esperam e a atividade, separada por dia. Fechar a janela esconde o app na bandeja do sistema: o servidor segue atendendo, o ícone ganha um ponto laranja quando há pedido esperando e o menu dele tem **Abrir dumb.db**, a contagem de pedidos e **Sair**. Sem bandeja no desktop, fechar encerra como antes.
 - **Sem janela**: `dumb-db --headless` sobe o mesmo servidor sem abrir o app, para o agente funcionar com a janela fechada. Ver [rodar sem janela](#rodar-sem-janela).
 
 ```sh
 claude mcp add --transport http dumb-db http://127.0.0.1:7433/mcp --header "Authorization: Bearer <token>"
 ```
 
-O comando pronto, com o token, está em **Configurações**.
+O comando pronto, com o token, está em **Agente**.
 
 ## Rodar sem janela
 
-`dumb-db --headless` lê os mesmos dados da janela (`~/.local/share/com.valbmig.dumbdb/app.db`, ou o equivalente em `$XDG_DATA_HOME`), sobe o MCP na porta de `mcp.port` (padrão 7433) mesmo com o servidor desligado em Configurações, escreve o endereço numa linha no stderr e para limpo com SIGTERM ou Ctrl+C.
+`dumb-db --headless` lê os mesmos dados da janela (`~/.local/share/com.valbmig.dumbdb/app.db`, ou o equivalente em `$XDG_DATA_HOME`), sobe o MCP na porta de `mcp.port` (padrão 7433) mesmo com o servidor desligado na tela Agente, escreve o endereço numa linha no stderr e para limpo com SIGTERM ou Ctrl+C.
 
 Como serviço do systemd do usuário:
 
@@ -42,10 +42,10 @@ As senhas das conexões vêm do keyring do sistema (Secret Service, o gnome-keyr
 
 ### Janela e serviço juntos
 
-- Quem sobe primeiro fica com a porta. Abrindo a janela com o serviço rodando, Configurações e a tela Agente mostram "MCP rodando em background (serviço dumb-db)" em vez de erro; a janela não tenta derrubar o serviço.
+- Quem sobe primeiro fica com a porta. Abrindo a janela com o serviço rodando, a tela Agente mostra "Servidor MCP em segundo plano" em vez de erro; a janela não tenta derrubar o serviço.
 - Com a janela aberta primeiro, o serviço espera e tenta a porta de novo a cada 10 s.
 - Token e Modo auto ficam no `app.db` e valem para os dois na hora: "gerar outro" na janela derruba o token antigo também no serviço.
-- A fila é de cada processo: com o serviço atendendo, a janela não vê os pedidos que esperam aprovação. Para aprovar pela janela, pare o serviço e clique "tentar de novo" em Configurações.
+- A fila é de cada processo: com o serviço atendendo, a janela não vê os pedidos que esperam aprovação. Para aprovar pela janela, pare o serviço e clique **Tentar de novo** na tela Agente.
 - A atividade fica no `app.db` (as últimas 200 chamadas), então a tela **Agente** da janela mostra o que o serviço atendeu; sem evento entre processos, ela relê a cada 2 s enquanto o serviço atende.
 
 ## Ferramentas
