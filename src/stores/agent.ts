@@ -5,11 +5,13 @@ import type { Ask, Mcp, Note } from "@/lib/types"
 
 interface State {
   asks: Ask[]
-  notes: Note[]
+  notes: Note[] | null
   mcp: Mcp | null
   auto: boolean
   open: string | null
   load: () => Promise<void>
+  read: () => Promise<void>
+  rest: () => void
   review: (id: string | null) => void
   decide: (id: string, ok: boolean, sql?: string | null) => Promise<void>
   set: (m: Mcp) => void
@@ -18,14 +20,17 @@ interface State {
 
 export const useAgent = create<State>((set, get) => ({
   asks: [],
-  notes: [],
+  notes: null,
   mcp: null,
   auto: false,
   open: null,
   load: async () => {
-    const [asks, notes, mcp, auto] = await Promise.all([ipc.asks(), ipc.notes(), ipc.mcp(), ipc.auto()])
-    set({ asks, notes, mcp, auto })
+    const [asks, mcp, auto] = await Promise.all([ipc.asks(), ipc.mcp(), ipc.auto()])
+    set({ asks, mcp, auto })
+    if (get().notes) await get().read()
   },
+  read: async () => set({ notes: await ipc.notes() }),
+  rest: () => set({ notes: null }),
   decide: async (id, ok, sql = null) => {
     try {
       await ipc.decide(id, ok, sql)

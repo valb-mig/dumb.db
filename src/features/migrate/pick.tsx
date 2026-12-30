@@ -1,6 +1,8 @@
-import { ChevronRight, Search, Table2 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useDeferredValue, useEffect, useMemo, useState } from "react"
 
+import { Choice } from "@/components/choice"
+import { Section } from "@/components/page"
+import { Search } from "@/components/search"
 import { Checkbox } from "@/components/ui/checkbox"
 import { size } from "@/lib/format"
 import { ipc } from "@/lib/ipc"
@@ -15,79 +17,72 @@ export interface Sel {
 }
 
 export function Pick({ conn, dbs, sel, setSel }: { conn: string; dbs: string[]; sel: Sel; setSel: (s: Sel) => void }) {
-  const [open, setOpen] = useState<Record<string, boolean>>({ [sel.db]: true })
-  const [lists, setLists] = useState<Record<string, Table[]>>({})
+  const [list, setList] = useState<Table[] | null>(null)
   const [f, setF] = useState("")
-
-  const load = (db: string) => !lists[db] && ipc.tables(conn, db).then((t) => setLists((s) => ({ ...s, [db]: t.filter((x) => !x.view) })))
+  const q = useDeferredValue(f.trim().toLowerCase())
 
   useEffect(() => {
-    load(sel.db)
-  }, [conn])
+    let on = true
+    setList(null)
+    ipc.tables(conn, sel.db).then((t) => on && setList(t.filter((x) => !x.view)))
+    return () => {
+      on = false
+    }
+  }, [conn, sel.db])
 
-  const toggle = (db: string, t: string) => {
-    const base = sel.db === db ? sel.tables : []
-    setSel({ db, tables: base.includes(t) ? base.filter((x) => x !== t) : [...base, t] })
+  const picked = useMemo(() => new Set(sel.tables), [sel.tables])
+  const shown = useMemo(() => (q ? (list ?? []).filter((t) => t.name.toLowerCase().includes(q)) : (list ?? [])), [list, q])
+  const some = shown.filter((t) => picked.has(t.name)).length
+
+  const flip = (t: string) => setSel({ ...sel, tables: picked.has(t) ? sel.tables.filter((x) => x !== t) : [...sel.tables, t] })
+  const all = (on: boolean) => {
+    const names = new Set(shown.map((t) => t.name))
+    const rest = sel.tables.filter((t) => !names.has(t))
+    setSel({ ...sel, tables: on ? [...rest, ...names] : rest })
   }
 
-  const all = (db: string, on: boolean, shown: Table[]) => setSel({ db, tables: on ? shown.map((t) => t.name) : [] })
-  const q = f.trim().toLowerCase()
-
   return (
-    <div className="flex min-h-0 flex-col">
-      <label className="mx-3 mt-3 mb-2 flex h-8 items-center gap-2 rounded-md border bg-background px-2 focus-within:border-strong">
-        <Search className="size-3.5 text-faint" />
-        <input
-          value={f}
-          onChange={(e) => setF(e.target.value)}
-          placeholder="Filtrar tabelas"
-          className="w-full bg-transparent text-[13px] outline-none placeholder:text-faint"
+    <Section
+      title="Tabelas"
+      right={
+        <span className="text-faint">
+          {sel.tables.length} de {list?.length ?? "…"}
+        </span>
+      }
+    >
+      <div className="flex gap-3">
+        <Search value={f} onChange={setF} hint="Procurar tabela" className="h-[34px] flex-1" />
+        <Choice
+          value={sel.db}
+          items={dbs.filter((d) => !system.includes(d)).map((d) => [d, d])}
+          onChange={(db) => setSel({ db, tables: [] })}
+          className="max-w-40"
         />
-      </label>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-3">
-        {dbs
-          .filter((d) => !system.includes(d))
-          .map((db) => {
-            const shown = (lists[db] ?? []).filter((t) => t.name.toLowerCase().includes(q))
-            const picked = sel.db === db ? sel.tables.length : 0
-            const isOpen = open[db] || (!!q && !!lists[db])
-            return (
-              <div key={db}>
-                <div className="mx-2 flex h-7 items-center gap-2 rounded-md px-1.5 hover:bg-hover">
-                  <button
-                    onClick={() => {
-                      load(db)
-                      setOpen((s) => ({ ...s, [db]: !s[db] }))
-                    }}
-                    className="text-faint"
-                  >
-                    <ChevronRight className={cn("size-3.5 transition-transform", isOpen && "rotate-90")} />
-                  </button>
-                  <Checkbox
-                    checked={picked > 0 && picked === shown.length}
-                    indeterminate={picked > 0 && picked < shown.length}
-                    onCheckedChange={(v) => all(db, !!v, shown)}
-                    disabled={!lists[db]}
-                  />
-                  <span className="font-mono text-[12.5px]">{db}</span>
-                  {picked > 0 && <span className="ml-auto font-mono text-[11px] text-faint">{picked}</span>}
-                </div>
-                {isOpen &&
-                  shown.map((t) => (
-                    <label
-                      key={t.name}
-                      className="mx-2 flex h-7 cursor-default items-center gap-2 rounded-md pr-2 pl-8 text-[13px] text-muted-foreground hover:bg-hover hover:text-foreground"
-                    >
-                      <Checkbox checked={sel.db === db && sel.tables.includes(t.name)} onCheckedChange={() => toggle(db, t.name)} />
-                      <Table2 className="size-3.5 shrink-0 text-faint" />
-                      <span className="truncate">{t.name}</span>
-                      <span className="ml-auto shrink-0 font-mono text-[10.5px] text-faint">{size(t.size)}</span>
-                    </label>
-                  ))}
-              </div>
-            )
-          })}
       </div>
-    </div>
+      <div>
+        {!!shown.length && (
+          <label className="flex h-9 items-center gap-3 border-t text-faint hover:text-foreground">
+            <Checkbox checked={some === shown.length} indeterminate={some > 0 && some < shown.length} onCheckedChange={(v) => all(!!v)} />
+            {q ? "Todas as encontradas" : "Todas"}
+          </label>
+        )}
+        {shown.map((t) => {
+          const on = picked.has(t.name)
+          return (
+            <label
+              key={t.name}
+              className={cn(
+                "flex h-9 items-center gap-3 border-t text-muted-foreground [contain-intrinsic-height:36px] [content-visibility:auto] hover:text-foreground",
+                on && "font-medium text-foreground",
+              )}
+            >
+              <Checkbox checked={on} onCheckedChange={() => flip(t.name)} />
+              <span className="min-w-0 flex-1 truncate">{t.name}</span>
+              <span className="shrink-0 text-[13px] font-normal text-faint">{size(t.size)}</span>
+            </label>
+          )
+        })}
+      </div>
+    </Section>
   )
 }

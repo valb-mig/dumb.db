@@ -1,56 +1,96 @@
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ChevronRight, Eye, Pin, PinOff, Table2 } from "lucide-react"
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { ChevronRight, Pin, PinOff, Table2, TableProperties } from "lucide-react"
+import { memo, type MouseEvent, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
-
+import { color } from "@/lib/conn"
 import { size } from "@/lib/format"
 import { clip } from "@/lib/ipc"
 import type { Table } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { key, useConns } from "@/stores/conns"
-import { useMigrate } from "@/stores/migrate"
-import { nextQuery, useTabs } from "@/stores/tabs"
+import { useTabs } from "@/stores/tabs"
 import { pinKey, useUi } from "@/stores/ui"
 
-import { heights, items } from "./items"
+import { type Away, away, heights, items } from "./items"
 
 function Head({ label, n, open, onClick }: { label: string; n: number; open?: boolean; onClick?: () => void }) {
   return (
-    <button onClick={onClick} disabled={!onClick} className="flex h-8 w-full items-center gap-2 px-4 text-[11px] tracking-wider text-faint uppercase">
+    <button onClick={onClick} disabled={!onClick} className="flex h-9 w-full items-end gap-1.5 px-5 pb-1.5 text-[13px] font-medium text-faint">
       {label}
-      <span className="tabular-nums">{n}</span>
-      {onClick && <ChevronRight className={cn("ml-auto size-3.5 transition-transform", open && "rotate-90")} />}
+      <span className="font-normal">{n}</span>
+      {onClick && <ChevronRight className={cn("mb-0.5 ml-auto size-3.5", open && "rotate-90")} />}
     </button>
+  )
+}
+
+function Line({
+  on,
+  name,
+  note,
+  icon,
+  pinned,
+  id,
+  onClick,
+}: {
+  on?: boolean
+  name: string
+  note: string
+  icon: ReactNode
+  pinned: boolean
+  id: string
+  onClick: () => void
+}) {
+  const pin = useUi((s) => s.pin)
+  const flip = (e: MouseEvent) => {
+    e.stopPropagation()
+    pin(id)
+  }
+  return (
+    <div
+      onClick={onClick}
+      className={cn(
+        "group mx-3 flex h-[29px] cursor-pointer items-center gap-2 rounded-md px-2 text-muted-foreground hover:bg-hover [&>svg]:size-3.5 [&>svg]:shrink-0",
+        on ? "bg-raised font-semibold text-foreground [&>svg]:text-pencil" : "[&>svg]:text-faint",
+      )}
+    >
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{name}</span>
+      <span className="max-w-[45%] shrink-0 truncate text-xs font-normal text-faint group-hover:hidden">{note}</span>
+      <button onClick={flip} aria-label={pinned ? "Desafixar" : "Fixar"} className="hidden shrink-0 text-faint group-hover:block hover:text-foreground">
+        {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+      </button>
+    </div>
   )
 }
 
 const Row = memo(function Row({ conn, db, t, on, pinned }: { conn: string; db: string; t: Table; on: boolean; pinned: boolean }) {
   const open = useTabs((s) => s.open)
-  const pin = useUi((s) => s.pin)
-  const Icon = t.view ? Eye : Table2
-
   return (
-    <div
+    <Line
+      on={on}
+      name={t.name}
+      note={t.view ? "view" : size(t.size)}
+      icon={t.view ? <TableProperties /> : <Table2 />}
+      pinned={pinned}
+      id={pinKey(conn, db, t.name)}
       onClick={() => open({ kind: "table", conn, db, table: t.name })}
-      className={cn(
-        "group mx-2 flex h-[26px] cursor-default items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-hover hover:text-foreground",
-        on && "bg-hover text-foreground",
-      )}
-    >
-      <Icon className="size-3.5 shrink-0 text-faint" />
-      <span className="truncate">{t.name}</span>
-      <span className="ml-auto shrink-0 font-mono text-[10.5px] text-faint group-hover:hidden">{size(t.size)}</span>
-      <button
-        onClick={(e) => {
-          e.stopPropagation()
-          pin(pinKey(conn, db, t.name))
-        }}
-        className="ml-auto hidden shrink-0 text-faint group-hover:block hover:text-foreground"
-      >
-        {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-      </button>
-    </div>
+    />
+  )
+})
+
+const Far = memo(function Far({ p, here }: { p: Away; here: boolean }) {
+  const open = useTabs((s) => s.open)
+  const c = useConns((s) => s.list.find((x) => x.id === p.conn))
+  return (
+    <Line
+      name={p.table}
+      note={here ? p.db : (c?.name ?? "")}
+      icon={<Table2 style={{ color: color(c) }} />}
+      pinned
+      id={pinKey(p.conn, p.db, p.table)}
+      onClick={() => open({ kind: "table", ...p })}
+    />
   )
 })
 
@@ -64,25 +104,28 @@ export function Tree({ filter }: { filter: string }) {
   const pins = useUi((s) => s.pins)
   const pin = useUi((s) => s.pin)
   const open = useTabs((s) => s.open)
+  const ask = useTabs((s) => s.ask)
   const on = useTabs((s) => {
     const t = s.tabs.find((x) => x.id === s.active)
     return t?.kind === "table" && t.conn === active && t.db === cur ? t.table : null
   })
-  const migrate = useMigrate((s) => s.show)
   const [views, setViews] = useState(false)
   const [menu, setMenu] = useState<Table | null>(null)
   const f = useDeferredValue(filter)
   const box = useRef<HTMLDivElement>(null)
 
   const fixed = useMemo(() => new Set(pins), [pins])
-  const list = useMemo(() => items(all ?? [], f, (t) => fixed.has(pinKey(active ?? "", cur ?? "", t.name)), views), [all, f, fixed, active, cur, views])
+  const list = useMemo(
+    () => items(all ?? [], f, (t) => fixed.has(pinKey(active ?? "", cur ?? "", t.name)), views, away(pins, active ?? "", cur ?? "")),
+    [all, f, fixed, pins, active, cur, views],
+  )
   const id = useCallback((i: number) => list[i].key, [list])
   const v = useVirtualizer({
     count: list.length,
     getScrollElement: () => box.current,
     estimateSize: (i) => heights[list[i].kind],
     getItemKey: id,
-    overscan: 12,
+    overscan: 8,
     paddingEnd: 12,
   })
 
@@ -90,17 +133,17 @@ export function Tree({ filter }: { filter: string }) {
     box.current?.scrollTo({ top: 0 })
   }, [f])
 
-  if (!active) return <p className="px-4 py-6 text-xs text-faint">Nenhuma conexão aberta.</p>
+  if (!active) return null
   if (fail)
     return (
-      <div className="flex flex-col items-start gap-3 px-4 py-6">
-        <p className="font-mono text-[11.5px] break-all text-removed select-text">{fail}</p>
-        <button onClick={() => connect(active)} className="text-xs text-muted-foreground hover:text-foreground">
+      <div className="flex min-h-0 flex-1 flex-col items-start gap-3 overflow-y-auto px-5 py-4">
+        <p className="font-mono text-xs break-words text-removed select-text">{fail}</p>
+        <button onClick={() => connect(active)} className="font-medium hover:text-pencil">
           Tentar de novo
         </button>
       </div>
     )
-  if (busy || !all || !cur) return <p className="px-4 py-6 text-xs text-faint">Conectando…</p>
+  if (busy || !all || !cur) return <p className="flex-1 px-5 py-4 text-faint">Conectando…</p>
 
   const at = (el: EventTarget | null) => {
     const x = el instanceof Element ? el.closest<HTMLElement>("[data-i]") : null
@@ -118,7 +161,7 @@ export function Tree({ filter }: { filter: string }) {
         else d.cancel()
       }}
     >
-      <ContextMenuTrigger render={<div ref={box} className="min-h-0 flex-1 overflow-y-auto" />}>
+      <ContextMenuTrigger render={<div ref={box} className="min-h-0 flex-1 overflow-y-auto [contain:strict]" />}>
         <div className="relative" style={{ height: v.getTotalSize() }}>
           {v.getVirtualItems().map((it) => {
             const x = list[it.index]
@@ -126,6 +169,7 @@ export function Tree({ filter }: { filter: string }) {
               <div key={it.key} data-i={it.index} className="absolute inset-x-0 top-0" style={{ height: it.size, transform: `translateY(${it.start}px)` }}>
                 {x.kind === "head" && <Head label={x.label} n={x.n} open={x.open} onClick={x.open === undefined ? undefined : () => setViews(!views)} />}
                 {x.kind === "row" && <Row conn={active} db={cur} t={x.t} on={x.t.name === on} pinned={fixed.has(pinKey(active, cur, x.t.name))} />}
+                {x.kind === "away" && <Far p={x.p} here={x.p.conn === active} />}
               </div>
             )
           })}
@@ -134,51 +178,18 @@ export function Tree({ filter }: { filter: string }) {
       <ContextMenuContent className="w-48">
         {menu && (
           <>
-            <ContextMenuItem
-              onClick={() =>
-                open({ kind: "query", conn: active, db: cur, title: nextQuery(useTabs.getState().tabs), sql: `SELECT * FROM ${menu.name} LIMIT 100` })
-              }
-            >
-              Nova consulta
-            </ContextMenuItem>
+            <ContextMenuItem onClick={() => ask(active, cur, `SELECT * FROM ${menu.name} LIMIT 100`)}>Nova consulta</ContextMenuItem>
             <ContextMenuItem onClick={() => clip(menu.name)}>Copiar nome</ContextMenuItem>
             <ContextMenuItem onClick={() => pin(k)}>{fixed.has(k) ? "Desafixar" : "Fixar"}</ContextMenuItem>
             {!menu.view && (
               <>
                 <ContextMenuSeparator />
-                <ContextMenuItem onClick={() => migrate(active, cur, [menu.name])}>Migrar…</ContextMenuItem>
+                <ContextMenuItem onClick={() => open({ kind: "migrate", conn: active, db: cur, tables: [menu.name] })}>Migrar…</ContextMenuItem>
               </>
             )}
           </>
         )}
       </ContextMenuContent>
     </ContextMenu>
-  )
-}
-
-export function Pins() {
-  const pins = useUi((s) => s.pins)
-  const list = useConns((s) => s.list)
-  const open = useTabs((s) => s.open)
-  if (!pins.length) return <p className="px-4 py-6 text-xs text-faint">Fixe tabelas pelo alfinete na lista.</p>
-
-  return (
-    <div className="py-2">
-      {pins.map((p) => {
-        const [conn, db, table] = p.split("/")
-        const c = list.find((x) => x.id === conn)
-        return (
-          <button
-            key={p}
-            onClick={() => open({ kind: "table", conn, db, table })}
-            className="mx-2 flex h-[26px] w-[calc(100%-16px)] items-center gap-2 rounded-md px-2 text-left text-[13px] text-muted-foreground hover:bg-hover hover:text-foreground"
-          >
-            <Table2 className="size-3.5 shrink-0 text-faint" />
-            <span className="truncate">{table}</span>
-            <span className="ml-auto shrink-0 truncate text-[11px] text-faint">{c?.name}</span>
-          </button>
-        )
-      })}
-    </div>
   )
 }

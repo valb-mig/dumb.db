@@ -8,7 +8,7 @@ import * as P from "@/features/table/pending"
 import { rules } from "@/lib/conn"
 import { ipc } from "@/lib/ipc"
 import { copy } from "@/lib/out"
-import type { Col, Conn, Fail, Grid as Data, Shape } from "@/lib/types"
+import type { Conn, Fail, Grid as Data, Shape } from "@/lib/types"
 import { key, useConns } from "@/stores/conns"
 
 import { batch, keys, patch, source } from "./edit"
@@ -18,12 +18,11 @@ interface Props {
   conn: Conn
   db: string | null
   on: boolean
-  hidden: (c: Col) => boolean
   onSaved: (g: Data) => void
   onDirty: (d: boolean) => void
 }
 
-export function Sheet({ g, conn, db, on, hidden, onSaved, onDirty }: Props) {
+export function Sheet({ g, conn, db, on, onSaved, onDirty }: Props) {
   const src = useMemo(() => source(g, db), [g, db])
   const t = typeof src === "string" ? null : src
   const [shape, setShape] = useState<Shape | null>(null)
@@ -75,23 +74,32 @@ export function Sheet({ g, conn, db, on, hidden, onSaved, onDirty }: Props) {
     return () => window.removeEventListener("keydown", k)
   })
 
-  const real = (name: string) => g.cols.find((c) => c.name === name)?.origin?.col
-  const m: Model = {
-    hidden,
-    copy: (x, f, head) => copy(conn.id, { kind: "rows", ...x }, f, head),
-    get: (l, col) => (l.kind === "row" ? P.value(p, g, l.i, col) : null),
-    was: (l, col) => (l.kind === "row" && P.dirty(p, l.i, col) ? g.rows[l.i][g.cols.findIndex((c) => c.name === col)] : undefined),
-    can: () => ok,
-    edit: ok ? (l, col, v) => l.kind === "row" && setP((s) => P.edit(s, g, l.i, col, v)) : undefined,
-    ed: (col) => ed(shape?.columns.find((c) => c.name.toLowerCase() === real(col)?.toLowerCase())),
-  }
+  const m = useMemo<Model>(() => {
+    const at = new Map(g.cols.map((c, i) => [c.name, i]))
+    const raw = (i: number, col: string) => g.rows[i]?.[at.get(col) ?? -1] ?? null
+    const mask = new Set(conn.mask.map((s) => `${s.db}.${s.table}.${s.col}`))
+    const types = new Map(shape?.columns.map((c) => [c.name.toLowerCase(), c]))
+    return {
+      hidden: (c) => !!c.origin && mask.has(`${c.origin.table}.${c.origin.col}`),
+      copy: (x, f, head) => copy(conn.id, { kind: "rows", ...x }, f, head),
+      get: (l, col) => (l.kind !== "row" ? null : P.dirty(p, l.i, col) ? p.edits[l.i][col] : raw(l.i, col)),
+      was: (l, col) => (l.kind === "row" && P.dirty(p, l.i, col) ? raw(l.i, col) : undefined),
+      can: () => ok,
+      edit: ok ? (l, col, v) => l.kind === "row" && setP((s) => P.edit(s, g, l.i, col, v)) : undefined,
+      ed: (col) => ed(types.get(g.cols[at.get(col) ?? -1]?.origin?.col.toLowerCase() ?? "")),
+    }
+  }, [g, conn, shape, p, ok])
 
   return (
     <div className="relative min-h-0 flex-1">
       <Grid grid={g} m={m} />
-      {why && g.cols.some((c) => c.origin) && <p className="pointer-events-none absolute right-4 bottom-3 text-[11px] text-faint">só leitura · {why}</p>}
+      {why && g.cols.some((c) => c.origin) && (
+        <p className="pointer-events-none absolute right-4 bottom-3 rounded-md border bg-background px-2 py-1 text-[13px] text-faint">Só leitura, {why}</p>
+      )}
       <Changes
         n={size}
+        rev={p}
+        where={conn.name}
         sql={sql}
         busy={busy}
         tx={tx}

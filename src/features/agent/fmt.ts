@@ -1,4 +1,4 @@
-import type { Note } from "@/lib/types"
+import type { Ask, Op } from "@/lib/types"
 
 export const label = (client: string) => (/claude/i.test(client) ? "Claude Code" : client)
 
@@ -9,20 +9,14 @@ export const when = (at: number) => {
 
 export const hm = (at: number) => new Date(at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
 
-export const day = (at: number, now: number) => {
-  const d = new Date(at).toDateString()
-  const t = new Date(now)
-  if (d === t.toDateString()) return "Hoje"
-  t.setDate(t.getDate() - 1)
-  if (d === t.toDateString()) return "Ontem"
-  return new Date(at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })
-}
+const verbs: Partial<Record<Op, string>> = { update: "mudar", insert: "incluir", delete: "apagar" }
 
-export const days = (notes: Note[], now = Date.now()) =>
-  notes.reduce<{ day: string; notes: Note[] }[]>((g, n) => {
-    const k = day(n.at, now)
-    const last = g[g.length - 1]
-    if (last?.day === k) last.notes.push(n)
-    else g.push({ day: k, notes: [n] })
-    return g
-  }, [])
+export const wish = (a: Pick<Ask, "ops" | "rows" | "limit">) => {
+  if (a.limit != null) return `ler até ${a.limit.toLocaleString("pt-BR")} linhas`
+  const acts = a.ops.flatMap((o) => verbs[o] ?? [])
+  const rows = acts.length
+    ? `${acts.join(" e ")} ${a.rows != null ? `cerca de ${a.rows.toLocaleString("pt-BR")} ${a.rows === 1 ? "linha" : "linhas"}` : "linhas"}`
+    : ""
+  const alter = a.ops.includes("alter") ? "mudar a estrutura" : ""
+  return [rows, alter].filter(Boolean).join(" e ") || "executar um comando"
+}

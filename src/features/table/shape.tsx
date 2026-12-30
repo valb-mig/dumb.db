@@ -1,80 +1,91 @@
-import { KeyRound } from "lucide-react"
+import { Copy, KeyRound, Link2 } from "lucide-react"
 
-import { Code } from "@/features/query/code"
-import type { Shape } from "@/lib/types"
+import { Fact, Section, Split } from "@/components/page"
+import { Button } from "@/components/ui/button"
+import Code from "@/features/query/code"
+import { clip } from "@/lib/ipc"
+import type { Engine, Shape } from "@/lib/types"
 
-function Head({ children }: { children: string }) {
-  return <h3 className="mb-2 text-[11px] tracking-wider text-faint uppercase">{children}</h3>
-}
+const heads = ["Nome", "Tipo", "Aceita NULL", "Padrão", "Comentário"]
 
-export function ShapeView({ s }: { s: Shape }) {
+export default function ShapeView({ s, engine }: { s: Shape; engine: Engine }) {
   return (
-    <div className="min-h-0 flex-1 overflow-auto px-6 py-5 @max-md:px-4">
-      <Head>Colunas</Head>
-      <div className="mb-8 overflow-x-auto">
-        <table className="w-full min-w-xl text-[12.5px]">
-          <thead>
-            <tr className="h-8 border-b text-left text-[11px] text-faint">
-              <th className="w-8 font-normal">#</th>
-              <th className="font-normal">Nome</th>
-              <th className="font-normal">Tipo</th>
-              <th className="font-normal">Nulo</th>
-              <th className="font-normal">Padrão</th>
-              <th className="font-normal">Comentário</th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.columns.map((c, i) => (
-              <tr key={c.name} className="h-8 border-b border-line">
-                <td className="font-mono text-[11px] text-faint">{i + 1}</td>
-                <td>
-                  <span className="flex items-center gap-1.5">
-                    {c.name}
-                    {c.pk && <KeyRound className="size-3 text-faint" />}
-                  </span>
-                </td>
-                <td className="font-mono text-[12px] text-kw">
-                  {c.ty}
-                  {c.auto && <span className="ml-2 text-faint">auto</span>}
-                </td>
-                <td className="text-muted-foreground">{c.null ? "sim" : ""}</td>
-                <td className="font-mono text-[12px] text-muted-foreground">{c.default ?? ""}</td>
-                <td className="max-w-80 truncate text-muted-foreground" title={c.comment ?? undefined}>
-                  {c.comment}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="mb-8 grid grid-cols-2 gap-10 @max-3xl:grid-cols-1">
-        <div>
-          <Head>Índices</Head>
-          {s.indexes.map((x) => (
-            <div key={x.name} className="flex h-8 min-w-0 items-center gap-3 border-b border-line text-[12.5px]">
-              <span className="w-40 shrink-0 truncate @max-sm:w-28">{x.name}</span>
-              <span className="truncate font-mono text-[12px] text-muted-foreground">{x.cols.join(", ")}</span>
-              <span className="ml-auto shrink-0 text-[11px] text-faint">{x.primary ? "primária" : x.unique ? "única" : ""}</span>
+    <div className="min-h-0 flex-1 overflow-auto">
+      <div className="max-w-[1168px] px-8 pt-2 pb-12 @max-md:px-4">
+        <Split
+          side={
+            <>
+              <Section title="Índices">
+                <div>
+                  {s.indexes.map((x) => (
+                    <Fact key={x.name} mono name={x.cols.join(", ")}>
+                      {x.primary ? "chave primária" : x.unique ? `${x.name}, único` : x.name}
+                    </Fact>
+                  ))}
+                </div>
+              </Section>
+              {!!s.fks.length && (
+                <Section title="Aponta para">
+                  <div>
+                    {s.fks.map((f) => (
+                      <Fact key={f.name} mono name={f.cols.join(", ")}>
+                        <Link2 className="size-3.5" />
+                        <span title={f.refs.join(", ")}>{f.table}</span>
+                      </Fact>
+                    ))}
+                  </div>
+                </Section>
+              )}
+            </>
+          }
+        >
+          <Section title="Colunas">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="h-9 border-y text-left text-[13px]">
+                    {heads.map((h) => (
+                      <th key={h} className="pr-4 font-semibold whitespace-nowrap">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="select-text">
+                  {s.columns.map((c) => (
+                    <tr key={c.name} className="h-9 border-b border-line">
+                      <td className="pr-4">
+                        <span className="flex items-center gap-1.5">
+                          {c.name}
+                          {c.pk && <KeyRound className="size-3 text-faint" />}
+                        </span>
+                      </td>
+                      <td className="pr-4 font-mono text-[13px] text-num">{c.ty}</td>
+                      <td className="pr-4 text-faint">{c.null ? "sim" : ""}</td>
+                      <td className="pr-4 font-mono text-[13px]">{c.auto ? "automático" : c.default}</td>
+                      <td className="max-w-80 truncate text-faint" title={c.comment ?? undefined}>
+                        {c.comment}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
-        </div>
-        <div>
-          <Head>Chaves estrangeiras</Head>
-          {!s.fks.length && <p className="text-[12.5px] text-faint">Nenhuma.</p>}
-          {s.fks.map((f) => (
-            <div key={f.name} className="flex h-8 min-w-0 items-center gap-3 border-b border-line font-mono text-[12px] whitespace-nowrap">
-              <span className="truncate">{f.cols.join(", ")}</span>
-              <span className="text-faint">→</span>
-              <span className="truncate text-muted-foreground">
-                {f.table}({f.refs.join(", ")})
-              </span>
+          </Section>
+          <Section
+            title="Código"
+            right={
+              <Button variant="ghost" onClick={() => clip(s.ddl)}>
+                <Copy />
+                Copiar
+              </Button>
+            }
+          >
+            <div className="overflow-hidden rounded-lg bg-card py-3">
+              <Code text={s.ddl} engine={engine} />
             </div>
-          ))}
-        </div>
-      </div>
-      <Head>Código</Head>
-      <div className="rounded-md border bg-card py-2">
-        <Code text={s.ddl} />
+          </Section>
+        </Split>
       </div>
     </div>
   )

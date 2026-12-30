@@ -1,32 +1,18 @@
 import { describe, expect, it } from "vitest"
 
-import type { Note } from "@/lib/types"
+import { wish } from "./fmt"
 
-import { days } from "./fmt"
-
-const at = (d: number, h: number) => new Date(2026, 11, d, h, 0).getTime()
-const now = at(3, 15)
-
-const note = (when: number, text: string): Note => ({
-  at: when,
-  client: "claude-code",
-  tool: "consultar",
-  conn: "BLOG - LOCAL",
-  db: "public",
-  text,
-  tag: "5 linhas",
-  bad: false,
-})
-
-describe("atividade do agente", () => {
-  it("separa as chamadas por dia, da mais recente para a mais antiga", () => {
-    const list = [note(at(3, 14), "SELECT 3"), note(at(3, 9), "SELECT 2"), note(at(2, 22), "SELECT 1"), note(at(1, 8), "SELECT 0")]
-    const g = days(list, now)
-    expect(g.map((x) => x.day.slice(0, 5))).toEqual(["Hoje", "Ontem", "01 de"])
-    expect(g[0].notes.map((n) => n.text)).toEqual(["SELECT 3", "SELECT 2"])
+describe("o que o agente pede, em palavras", () => {
+  it("leitura diz o limite de linhas", () => {
+    expect(wish({ ops: ["read"], rows: 1840, limit: 200 })).toBe("ler até 200 linhas")
   })
 
-  it("sem chamadas não mostra nenhum dia", () => {
-    expect(days([], now)).toEqual([])
+  it("escrita diz a ação e a estimativa", () => {
+    expect(wish({ ops: ["update"], rows: 1840, limit: null })).toBe("mudar cerca de 1.840 linhas")
+    expect(wish({ ops: ["read", "delete"], rows: 1, limit: null })).toBe("apagar cerca de 1 linha")
+  })
+
+  it("script com várias operações lista todas", () => {
+    expect(wish({ ops: ["update", "delete", "alter"], rows: null, limit: null })).toBe("mudar e apagar linhas e mudar a estrutura")
   })
 })
