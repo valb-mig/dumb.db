@@ -46,7 +46,7 @@ describe("abas", () => {
     const a = open(table)
     hold(a, discard)
     const no = shut(a)
-    expect(useSure.getState().ask).toBe(discard)
+    expect(useSure.getState().ask).toEqual({ ...discard, text: "Na aba pedidos." })
     expect(useTabs.getState().tabs).toHaveLength(1)
     useSure.getState().answer(false)
     await no

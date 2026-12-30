@@ -56,11 +56,10 @@ export function Server() {
         <div className="flex flex-col items-start gap-2">
           <p className="font-medium">Servidor MCP em segundo plano</p>
           <p className="text-[13px] text-faint">
-            O serviço dumb-db está atendendo o agente, e os pedidos dele não chegam nesta janela: sem o modo auto, voltam recusados. Para atender daqui, pare o
-            serviço com <code className="font-mono text-xs select-text">systemctl --user stop dumb-db</code> e tente de novo.
+            O serviço dumb-db atende o agente, e os pedidos dele chegam nesta janela. Se o serviço parar, esta janela pode assumir.
           </p>
           <Button variant="outline" onClick={() => flip(true)}>
-            Tentar de novo
+            Atender daqui
           </Button>
         </div>
       ) : (

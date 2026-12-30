@@ -24,7 +24,7 @@ export function Card({ a, onLater }: { a: Ask; onLater: () => void }) {
           <span>{when(a.at)}</span>
         </p>
       </div>
-      {a.why && <p className="line-clamp-3 text-muted-foreground">{a.why}</p>}
+      {a.why && <p className="line-clamp-3 [overflow-wrap:anywhere] text-muted-foreground">{a.why}</p>}
       <div className="flex gap-2">
         <Button onClick={() => review(a.id)}>Ver SQL e decidir</Button>
         <Button variant="ghost" onClick={onLater}>

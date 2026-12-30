@@ -24,7 +24,7 @@ const TTL: Duration = Duration::from_secs(15 * 60);
 const AUTO: &str = "agent.auto";
 const LATE: &str = "o pedido expirou sem aprovação. Rode de novo quando o usuário puder aprovar; com o dumb.db sem janela, peça a ele para ligar o Modo auto.";
 const ALONE: &str = "precisa de aprovação, mas o dumb.db está rodando sem janela e o Modo auto está desligado: ninguém vai ver a fila. \
-Peça ao usuário para ligar o Modo auto (tela Agente do dumb.db) ou desligar \"Pedir aprovação antes\" nesta conexão.";
+Peça ao usuário para abrir o dumb.db e rode de novo, ou para ligar o Modo auto (tela Agente do dumb.db) ou desligar \"Pedir aprovação antes\" nesta conexão.";
 
 pub struct Desk {
     asks: Mutex<Vec<(Ask, watch::Sender<Option<Reply>>)>>,
@@ -43,8 +43,16 @@ impl Desk {
         self.ttl.store(d.as_millis() as u64, Ordering::Relaxed);
     }
 
-    fn life(&self) -> u64 {
+    pub fn life(&self) -> u64 {
         self.ttl.load(Ordering::Relaxed)
+    }
+
+    pub async fn empty(&self) -> bool {
+        self.asks.lock().await.is_empty()
+    }
+
+    pub async fn find(&self, id: &str) -> Option<Ask> {
+        self.asks.lock().await.iter().find(|(a, _)| a.id == id).map(|(a, _)| a.clone())
     }
 }
 
@@ -129,6 +137,7 @@ impl App {
         for (a, tx) in gone {
             let r = Reply::from(Outcome::Expired { reason: LATE.into() });
             let _ = tx.send(Some(r.clone()));
+            let _ = self.store.unpost(&a.id).await;
             self.keep(a.id.clone(), r).await;
             self.note(&a.client, a.tool(), &a.name, a.db.as_deref(), &a.sql, Some("expirou sem decisão".into()), true).await;
         }
@@ -203,7 +212,7 @@ impl App {
             self.note(client, tool, &c.name, db, text, Some(tag), !o.ok()).await;
             return Ok(o.into());
         }
-        if self.headless {
+        if self.headless && !self.watched() {
             let e = Error::Denied(ALONE.into());
             self.note(client, tool, &c.name, db, text, Some(format!("recusado: {e}")), true).await;
             return Err(e);
@@ -222,6 +231,9 @@ impl App {
             at: now(),
         };
         let (id, at) = (ask.id.clone(), ask.at);
+        if self.headless {
+            self.store.post(&ask).await?;
+        }
         let (tx, rx) = watch::channel(None);
         let size = {
             let mut q = self.desk.asks.lock().await;
@@ -337,7 +349,9 @@ impl App {
 
     pub async fn asks(&self) -> Vec<Ask> {
         self.prune().await;
-        self.desk.asks.lock().await.iter().map(|(a, _)| a.clone()).collect()
+        let mut v: Vec<Ask> = self.desk.asks.lock().await.iter().map(|(a, _)| a.clone()).collect();
+        v.extend(self.posted().await);
+        v
     }
 
     pub async fn notes(&self) -> Result<Vec<Note>> {
@@ -346,12 +360,22 @@ impl App {
 
     pub async fn decide(&self, id: &str, ok: bool, sql: Option<String>) -> Result<Outcome> {
         self.prune().await;
-        let ask = self.desk.asks.lock().await.iter().find(|(a, _)| a.id == id).map(|(a, _)| a.clone());
+        let own = self.desk.find(id).await;
+        let relayed = own.is_none();
+        let ask = match own {
+            Some(a) => Some(a),
+            None => self.posted().await.into_iter().find(|a| a.id == id),
+        };
         let ask = ask.ok_or_else(|| Error::Msg("o pedido não está mais na fila: expirou ou já foi decidido".into()))?;
         let c = self.store.conn(&ask.conn).await?;
         let edited = sql.filter(|s| ok && s.trim() != ask.sql.trim());
         if let Some(s) = &edited {
             vet(&c, ask.db.as_deref(), s, ask.limit.is_some()).map_err(|e| Error::Denied(format!("SQL editado: {e}")))?;
+        }
+        if relayed {
+            self.rule(id, ok, edited.as_deref()).await?;
+            self.bus.emit(Event::Queue { size: self.asks().await.len() });
+            return Ok(if ok { Outcome::Waiting { id: ask.id } } else { Outcome::Refused });
         }
         let tx = {
             let mut q = self.desk.asks.lock().await;

@@ -9,7 +9,7 @@ Tauri 2. Backend em Rust faz tudo que toca banco; o frontend (React + shadcn bas
 | `domain/` | regras sem IO: `Conn`, `Cell`, `Grid`, `Shape`, `Batch`, permissões (`perm/`) e classificador de SQL (`perm/sql.rs`) |
 | `dialect/` | **Strategy** por engine: escape de identificador e literal, paginação, SQL de edição, divisão de script (`lex.rs`) |
 | `driver/` | **Strategy** por engine sobre `sqlx`: catálogo (`dbs`, `tables`, `shape`), `run` e `apply`. `exec.rs` é o núcleo genérico (trait `Kit`) |
-| `store/` | SQLite do app (conexões, histórico, chave-valor) e senhas no keyring do sistema (`secret.rs`) |
+| `store/` | SQLite do app, em modo WAL porque janela e serviço gravam ao mesmo tempo (conexões, histórico, chave-valor) e senhas no keyring do sistema (`secret.rs`) |
 | `app/` | casos de uso: conexões, navegação, dados, consulta, migração, exportação. `hub.rs` guarda os pools abertos; `migrate/out.rs` é a **Strategy** de saída (conexão, arquivo, texto); `export/fmt.rs` é a **Strategy** de formato (CSV, TSV, JSON, Markdown, INSERT) |
 | `bus.rs` | **Observer**: eventos do backend; a janela recebe pelo evento Tauri `bus` |
 | `cmd.rs` | comandos Tauri, só repassam para `app/` |

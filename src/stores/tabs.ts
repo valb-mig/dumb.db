@@ -62,8 +62,11 @@ export const useTabs = create<State>((set, get) => ({
       return { tabs, active, held }
     }),
   shut: async (id) => {
-    const why = get().held[id]
-    if (!why || (await sure(why))) get().close(id)
+    const { held, tabs, close } = get()
+    const why = held[id]
+    const t = tabs.find((x) => x.id === id)
+    const name = t?.kind === "table" ? t.table : t?.kind === "query" ? t.title : null
+    if (!why || (await sure(name ? { ...why, text: `Na aba ${name}.` } : why))) close(id)
   },
   purge: (conn) => {
     for (const t of get().tabs) if ("conn" in t && t.conn === conn) get().close(t.id)

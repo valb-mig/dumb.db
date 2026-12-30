@@ -44,7 +44,7 @@ function Item({ a, first }: { a: Ask; first: boolean }) {
           </span>
         </p>
       </div>
-      {a.why && <p className="text-muted-foreground select-text">{a.why}</p>}
+      {a.why && <p className="[overflow-wrap:anywhere] text-muted-foreground select-text">{a.why}</p>}
       <div className="max-h-72 overflow-auto rounded-md bg-card py-2">
         <Code text={a.sql} engine={c?.engine} />
       </div>
@@ -69,7 +69,7 @@ function Done({ n }: { n: Note }) {
   return (
     <div
       onClick={() => !getSelection()?.toString() && setOpen(!open)}
-      className="grid cursor-pointer grid-cols-[48px_minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t py-3 hover:bg-hover @max-md:grid-cols-[48px_minmax(0,1fr)]"
+      className="grid cursor-pointer grid-cols-[48px_minmax(0,1fr)_fit-content(50%)] gap-x-3 gap-y-0.5 border-t py-3 hover:bg-hover @max-md:grid-cols-[48px_minmax(0,1fr)]"
     >
       <span title={new Date(n.at).toLocaleString("pt-BR")} className="text-[13px] text-faint">
         {hm(n.at)}
@@ -78,7 +78,9 @@ function Done({ n }: { n: Note }) {
         {n.tool} em {n.conn}
         {n.db && <span className="text-faint"> / {n.db}</span>}
       </span>
-      <span className={cn("text-[13px] text-faint @max-md:col-start-2", n.bad && "text-removed", n.tag === "na fila" && "text-pencil")}>{n.tag}</span>
+      <span className={cn("text-[13px] text-faint @min-md:text-right @max-md:col-start-2", n.bad && "text-removed", n.tag === "na fila" && "text-pencil")}>
+        {n.tag}
+      </span>
       <span className={cn("col-start-2 col-end-[-1] font-mono text-[13px] text-faint", open ? "break-words whitespace-pre-wrap select-text" : "truncate")}>
         {open ? n.text : n.text.slice(0, 300)}
       </span>

@@ -124,7 +124,7 @@ pub async fn boot(app: Arc<App>) {
 pub async fn status(app: &App) -> Result<Status> {
     let s = app.server.lock().await;
     let port = if s.port == 0 { port(app).await } else { s.port };
-    Ok(Status { on: s.ct.is_some(), url: format!("http://127.0.0.1:{port}/mcp"), token: token(app).await?, error: s.error.clone(), away: s.away })
+    Ok(Status { on: s.ct.is_some(), url: format!("http://127.0.0.1:{port}/mcp"), token: token(app).await?, error: s.error.clone(), away: s.away || (s.ct.is_none() && app.served()) })
 }
 
 pub async fn switch(app: Arc<App>, on: bool) -> Result<Status> {

@@ -35,6 +35,9 @@ impl App {
     }
 
     pub async fn remove(&self, id: &str) -> Result<()> {
+        for a in self.asks().await.into_iter().filter(|a| a.conn == id) {
+            let _ = self.decide(&a.id, false, None).await;
+        }
         self.store.remove(id).await?;
         self.hub.drop(id).await;
         self.bus.emit(Event::Conns);

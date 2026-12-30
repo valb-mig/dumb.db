@@ -55,7 +55,7 @@ function Body({ a }: { a: Ask }) {
         </p>
       </div>
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-4">
-        {a.why && <p className="text-muted-foreground select-text">{a.why}</p>}
+        {a.why && <p className="[overflow-wrap:anywhere] text-muted-foreground select-text">{a.why}</p>}
         <div className="shrink-0 overflow-hidden rounded-lg border border-strong" style={{ height: tall(sql) }}>
           <Editor key={rev} value={a.sql} engine={c?.engine ?? "mysql"} tables={none} cols={nocols} onChange={setSql} onRun={() => go(true)} />
         </div>

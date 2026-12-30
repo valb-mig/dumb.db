@@ -416,7 +416,7 @@ async fn service_without_window_shares_data_token_auto_mode_and_activity_with_th
     };
 
     let (bad, out) = call(&c, "consultar", json!({ "conexao": "acme · prod", "sql": "SELECT nome FROM clientes" })).await;
-    assert!(bad && out.contains("sem janela") && out.contains("Modo auto"), "{out}");
+    assert!(bad && out.contains("sem janela") && out.contains("abrir o dumb.db") && out.contains("Modo auto"), "{out}");
 
     window.auto_switch(true).await.unwrap();
     let (bad, out) = call(&c, "consultar", json!({ "conexao": "acme · prod", "sql": "SELECT nome FROM clientes ORDER BY id" })).await;
@@ -437,4 +437,181 @@ async fn service_without_window_shares_data_token_auto_mode_and_activity_with_th
 
     stop.send(()).unwrap();
     assert_eq!(service.await.unwrap(), std::process::ExitCode::SUCCESS);
+}
+
+struct Pair {
+    window: Arc<App>,
+    seat: Option<std::fs::File>,
+    agent: Arc<RunningService<RoleClient, ()>>,
+    stop: tokio::sync::oneshot::Sender<()>,
+    service: tokio::task::JoinHandle<std::process::ExitCode>,
+}
+
+async fn pair(d: &Desk) -> Pair {
+    mcp::stop(&d.app).await;
+    let port = free();
+    let window = Arc::new(App::open(d.dir.path()).await.unwrap());
+    window.store.set("mcp.port", &port.to_string()).await.unwrap();
+    let seat = Some(window.sit().unwrap());
+    let (stop, quit) = tokio::sync::oneshot::channel::<()>();
+    let service = tokio::spawn(dumb_db_lib::headless::serve(d.dir.path().to_path_buf(), async move {
+        let _ = quit.await;
+    }));
+    let agent = loop {
+        if let Ok(c) = client(&format!("http://127.0.0.1:{port}/mcp"), &d.token).await {
+            break Arc::new(c);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert!(mcp::start(window.clone()).await.is_err());
+    Pair { window, seat, agent, stop, service }
+}
+
+impl Pair {
+    fn send(&self, tool: &'static str, sql: &'static str) -> tokio::task::JoinHandle<(bool, String)> {
+        let c = self.agent.clone();
+        tokio::spawn(async move { call(&c, tool, json!({ "conexao": "acme · prod", "sql": sql, "motivo": "teste" })).await })
+    }
+
+    async fn ask(&self) -> dumb_db_lib::domain::agent::Ask {
+        for _ in 0..200 {
+            if let Some(a) = self.window.asks().await.pop() {
+                return a;
+            }
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
+        panic!("o pedido não chegou à janela")
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn window_decides_what_the_agent_asked_the_service() {
+    let d = desk(true).await;
+    let p = pair(&d).await;
+
+    let task = p.send("executar", "UPDATE clientes SET nome = 'Ana' WHERE id = 1");
+    let a = p.ask().await;
+    assert_eq!(a.why.as_deref(), Some("teste"));
+    p.window.decide(&a.id, true, None).await.unwrap();
+    assert!(p.window.asks().await.is_empty());
+    let (bad, out) = task.await.unwrap();
+    assert!(!bad && out.contains("done"), "{out}");
+    assert!(p.window.asks().await.is_empty());
+
+    let task = p.send("consultar", "SELECT nome, cpfcnpj FROM clientes ORDER BY id");
+    let a = p.ask().await;
+    assert!(p.window.decide(&a.id, true, Some("DELETE FROM clientes".into())).await.is_err());
+    p.window.decide(&a.id, true, Some("SELECT nome, cpfcnpj FROM clientes ORDER BY id LIMIT 1".into())).await.unwrap();
+    let v: Value = serde_json::from_str(&task.await.unwrap().1).unwrap();
+    assert_eq!(v["results"][0]["rows"], json!([["Ana", "••••"]]));
+    assert!(v["edited"].as_str().unwrap().contains("LIMIT 1"));
+
+    let task = p.send("executar", "UPDATE clientes SET nome = 'Bia'");
+    let a = p.ask().await;
+    p.window.decide(&a.id, false, None).await.unwrap();
+    assert!(task.await.unwrap().1.contains("refused"));
+    assert!(p.window.decide(&a.id, true, None).await.is_err());
+
+    p.stop.send(()).unwrap();
+    p.service.await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn service_refuses_at_once_after_the_window_closes() {
+    let d = desk(true).await;
+    let mut p = pair(&d).await;
+    drop(p.seat.take());
+    let (bad, out) = p.send("consultar", "SELECT 1 FROM clientes").await.unwrap();
+    assert!(bad && out.contains("sem janela"), "{out}");
+    p.stop.send(()).unwrap();
+    p.service.await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn approval_after_the_service_died_runs_nothing_and_says_so() {
+    let d = desk(true).await;
+    let p = pair(&d).await;
+    p.send("executar", "UPDATE clientes SET nome = 'Ana'");
+    let a = p.ask().await;
+    p.service.abort();
+    let _ = p.service.await;
+    assert!(p.window.asks().await.is_empty());
+    let e = p.window.decide(&a.id, true, None).await.unwrap_err().to_string();
+    assert!(e.contains("não está mais na fila"), "{e}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn decision_a_stuck_service_never_took_goes_back_to_the_queue() {
+    let d = desk(true).await;
+    let c = Arc::new(client(&d.url, &d.token).await.unwrap());
+    tokio::spawn(async move { call(&c, "executar", json!({ "conexao": "acme · prod", "sql": "UPDATE clientes SET nome = 'Ana'", "motivo": "teste" })).await });
+    let a = queued(&d).await;
+    let stuck = std::fs::File::create(d.dir.path().join("service.lock")).unwrap();
+    stuck.lock_shared().unwrap();
+    let window = App::open(d.dir.path()).await.unwrap();
+    window.store.post(&a).await.unwrap();
+    let e = window.decide(&a.id, true, None).await.unwrap_err().to_string();
+    assert!(e.contains("Nada foi executado"), "{e}");
+    assert!(window.store.claim().await.unwrap().is_empty());
+    assert_eq!(window.asks().await.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ask_reaches_the_window_with_its_own_server_switched_off() {
+    let d = desk(true).await;
+    let p = pair(&d).await;
+    let s = mcp::switch(p.window.clone(), false).await.unwrap();
+    assert!(!s.on && s.away, "{s:?}");
+    let task = p.send("executar", "UPDATE clientes SET nome = 'Ana' WHERE id = 1");
+    let a = p.ask().await;
+    p.window.decide(&a.id, true, None).await.unwrap();
+    assert!(task.await.unwrap().1.contains("done"));
+    p.stop.send(()).unwrap();
+    p.service.await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn many_asks_decided_at_once_each_run_once() {
+    let d = desk(true).await;
+    let p = pair(&d).await;
+    p.window.auto_switch(false).await.unwrap();
+    let tasks: Vec<_> = (0..6).map(|_| p.send("executar", "UPDATE clientes SET nome = nome || '.' WHERE id = 1")).collect();
+    while p.window.asks().await.len() < 6 {
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    let asks = p.window.asks().await;
+    let (a, b) = tokio::join!(p.window.decide(&asks[0].id, true, None), p.window.decide(&asks[0].id, true, None));
+    assert!(a.is_ok() != b.is_ok());
+    let all: Vec<_> = asks[1..]
+        .iter()
+        .map(|a| {
+            let (w, id) = (p.window.clone(), a.id.clone());
+            tokio::spawn(async move { w.decide(&id, true, None).await })
+        })
+        .collect();
+    for t in all {
+        t.await.unwrap().unwrap();
+    }
+    assert!(p.window.asks().await.is_empty());
+    for t in tasks {
+        let out = t.await.unwrap().1;
+        assert!(out.contains("done"), "{out}");
+    }
+    let c = p.window.conns().await.unwrap().remove(0);
+    let g = p.window.live(&c.id).await.unwrap().1.run(None, "SELECT nome FROM clientes WHERE id = 1", Mode::READ).await.unwrap();
+    assert_eq!(serde_json::to_value(&g[0].rows).unwrap(), json!([["Maria......"]]));
+    p.stop.send(()).unwrap();
+    p.service.await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn removing_the_connection_refuses_what_was_waiting_on_it() {
+    let d = desk(true).await;
+    let c = Arc::new(client(&d.url, &d.token).await.unwrap());
+    let cc = c.clone();
+    let task = tokio::spawn(async move { call(&cc, "consultar", json!({ "conexao": "acme · prod", "sql": "SELECT nome FROM clientes" })).await });
+    let a = queued(&d).await;
+    d.app.remove(&a.conn).await.unwrap();
+    assert!(task.await.unwrap().1.contains("refused"));
+    assert!(d.app.asks().await.is_empty());
 }

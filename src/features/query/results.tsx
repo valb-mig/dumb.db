@@ -70,7 +70,7 @@ export function Results({ list, error, conn, db, on, busy, dirty, onSaved, onDir
         {!!g.cols.length && <Export conn={conn.id} src={{ kind: "rows", cols: g.cols, rows: g.rows }} name={table(g) ?? "resultado"} />}
       </div>
       {g.cols.length ? (
-        <Sheet key={i} g={g} conn={conn} db={db} on={on} onSaved={(x) => onSaved(i, x)} onDirty={onDirty} />
+        <Sheet key={i} g={g} conn={conn} db={db} on={on && !busy} onSaved={(x) => onSaved(i, x)} onDirty={onDirty} />
       ) : (
         <p className="flex flex-1 items-center justify-center text-muted-foreground">
           {count(g.affected ?? 0)} {g.affected === 1 ? "linha afetada" : "linhas afetadas"}
