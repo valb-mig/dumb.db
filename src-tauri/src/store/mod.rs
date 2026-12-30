@@ -3,7 +3,7 @@ pub mod secret;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions};
 
 use crate::domain::agent::{Ask, Note};
 use crate::domain::conn::Conn;
@@ -20,6 +20,7 @@ CREATE INDEX IF NOT EXISTS history_conn ON history (conn, id DESC);
 
 const OLD: &str = "com.valbmig.dumpdb";
 const KEEP: i64 = 200;
+const BUSY: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub fn adopt(dir: &Path) {
     let old = dir.with_file_name(OLD);
@@ -55,7 +56,7 @@ impl Store {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| Error::Msg(e.to_string()))?;
         }
-        let o = SqliteConnectOptions::new().filename(path).create_if_missing(true);
+        let o = SqliteConnectOptions::new().filename(path).create_if_missing(true).journal_mode(SqliteJournalMode::Wal).busy_timeout(BUSY);
         let pool = SqlitePoolOptions::new().max_connections(2).connect_with(o).await?;
         sqlx::raw_sql(SCHEMA).execute(&pool).await?;
         Ok(Store { pool })
@@ -273,6 +274,26 @@ mod tests {
         assert_eq!(all.len(), 200);
         assert_eq!(all[0].text, "SELECT 205");
         assert_eq!(all[199].text, "SELECT 6");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn window_and_service_writing_at_the_same_time_lose_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("app.db");
+        let mut all = Vec::new();
+        for who in 0..4 {
+            let s = Store::open(&path).await.unwrap();
+            all.push(tokio::spawn(async move {
+                for i in 0..25 {
+                    s.history("prod", 5).await.unwrap();
+                    s.note("prod", None, &format!("{who}-{i}"), None, true).await.unwrap();
+                }
+            }));
+        }
+        for t in all {
+            t.await.unwrap();
+        }
+        assert_eq!(Store::open(&path).await.unwrap().history("prod", 200).await.unwrap().len(), 100);
     }
 
     #[tokio::test]
