@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDown, ArrowUp, Eye, EyeOff, KeyRound } from "lucide-react"
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
+import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import {
   ContextMenu,
@@ -27,9 +27,9 @@ import type { Cell, Col, Grid as Data, Format } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 import type { Ed } from "./ed"
-import { show, tone, widths } from "./look"
-import { type Pos, box as span, cut, has, many } from "./pick"
-import { Picker } from "./picker"
+import { widths } from "./look"
+import { box as span, cut, has, many, type Pos } from "./pick"
+import { type Act, type Draft, GUT, ROW, Row, type Slot, value } from "./row"
 
 export type Line = { kind: "row"; i: number } | { kind: "new"; id: string }
 
@@ -51,9 +51,9 @@ export interface Model {
   save?: string
 }
 
-const ROW = 28
-const HEAD = 40
-const GUT = 52
+const HEAD = 50
+
+const none: Model = {}
 
 const read = (k?: string): string[] => {
   try {
@@ -69,39 +69,48 @@ const keep = (k: string | undefined, v: string[]) => {
   } catch {}
 }
 
-export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
+export function Grid({ grid, m = none }: { grid: Data; m?: Model }) {
   const box = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(() => widths(grid))
   const [at, setAt] = useState<Pos | null>(null)
   const [anchor, setAnchor] = useState<Pos | null>(null)
   const [open, setOpen] = useState(false)
   const drag = useRef<"cell" | "row" | null>(null)
-  const [draft, setDraft] = useState<{ v: string; touched: boolean } | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
   const [off, setOff] = useState(() => read(m.save))
 
   const sig = grid.cols.map((c) => c.name).join("|")
   useEffect(() => setW(widths(grid)), [sig])
 
   const lines = useMemo<Line[]>(() => m.lines ?? grid.rows.map((_, i) => ({ kind: "row", i })), [m.lines, grid.rows])
-  const cols = useMemo(() => {
-    const all = grid.cols.map((c, i) => ({ c, i }))
+  const cols = useMemo<Slot[]>(() => {
+    const all = grid.cols.map((c, i) => ({ c, i, w: w[i] ?? 120 }))
     const vis = all.filter((x) => !off.includes(x.c.name))
     return vis.length ? vis : all
-  }, [grid.cols, off])
-  const wid = (i: number) => w[i] ?? 120
+  }, [grid.cols, off, w])
   const left = useMemo(() => {
     let acc = 0
-    return cols.map((x) => ((acc += wid(x.i)), acc - wid(x.i)))
-  }, [w, cols])
-  const total = GUT + cols.reduce((a, x) => a + wid(x.i), 0)
+    return cols.map((x) => ((acc += x.w), acc - x.w))
+  }, [cols])
+  const total = GUT + cols.reduce((a, x) => a + x.w, 0)
+  const pk = useMemo(() => new Set(m.pk ?? []), [m.pk])
 
-  const v = useVirtualizer({ count: lines.length, getScrollElement: () => box.current, estimateSize: () => ROW, overscan: 12, scrollMargin: HEAD })
+  const v = useVirtualizer({ count: lines.length, getScrollElement: () => box.current, estimateSize: () => ROW, overscan: 6, scrollMargin: HEAD })
 
-  const get = (l: Line, col: string): Cell => {
-    if (m.get) return m.get(l, col)
-    if (l.kind !== "row") return null
-    return grid.rows[l.i]?.[grid.cols.findIndex((c) => c.name === col)] ?? null
-  }
+  const x = useVirtualizer({
+    horizontal: true,
+    count: cols.length,
+    getScrollElement: () => box.current,
+    estimateSize: (i) => cols[i].w,
+    overscan: 2,
+    paddingStart: GUT,
+  })
+  useLayoutEffect(() => x.measure(), [cols])
+  const seen = x.getVirtualItems()
+  const first = Math.min(seen[0]?.index ?? 0, draft && at ? at.c : Infinity)
+  const final = Math.max(seen.at(-1)?.index ?? -1, draft && at ? at.c : -1)
+
+  const get = (l: Line, x: Slot): Cell => value(m, grid, l, x)
   const can = (l: Line, col: string) => !!m.edit && (m.can?.(l, col) ?? true)
   const sel = at ? span(anchor ?? at, at) : null
   const multi = many(sel)
@@ -145,18 +154,17 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
 
   const slice = () =>
     sel &&
-    cut(
-      sel,
-      cols.map((x) => x.c),
-      (r, c) => get(lines[r], c.name),
-    )
+    (() => {
+      const { cols: cs, rows } = cut(sel, cols, (r, x) => get(lines[r], x))
+      return { cols: cs.map((x) => x.c), rows }
+    })()
 
   const reveal = (p: Pos) => {
     v.scrollToIndex(p.r, { align: "auto" })
     const el = box.current
     if (!el) return
     const x0 = GUT + left[p.c]
-    const x1 = x0 + wid(cols[p.c].i)
+    const x1 = x0 + cols[p.c].w
     if (x0 - GUT < el.scrollLeft) el.scrollLeft = x0 - GUT
     else if (x1 > el.scrollLeft + el.clientWidth) el.scrollLeft = x1 - el.clientWidth
   }
@@ -173,7 +181,7 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
     if (!can(lines[p.r], col)) return
     const e = m.ed?.(col)
     if (e && (seed === undefined || e.kind === "enum")) return setOpen(true)
-    const cur = get(lines[p.r], col)
+    const cur = get(lines[p.r], cols[p.c])
     setDraft({ v: seed ?? (cur === null ? "" : text(cur)), touched: seed !== undefined })
   }
 
@@ -181,8 +189,9 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
     if (draft && at && draft.touched) m.edit?.(lines[at.r], cols[at.c].c.name, draft.v)
     setDraft(null)
     if (next) {
-      pick(next, false)
-      reveal(next)
+      const p = { r: Math.min(lines.length - 1, next.r), c: Math.max(0, Math.min(last, next.c)) }
+      pick(p, false)
+      reveal(p)
     }
     box.current?.focus()
   }
@@ -191,7 +200,7 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
     if (!at) return
     const s = slice()
     if (multi && s && m.copy) return m.copy(s, "tsv", false)
-    clip(text(get(lines[at.r], cols[at.c].c.name)))
+    clip(text(get(lines[at.r], cols[at.c])))
   }
 
   const key = (e: KeyboardEvent) => {
@@ -241,9 +250,37 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
   }
 
   const sorted = (name: string) => (m.sort?.[0] === name ? m.sort[1] : null)
-  const pk = new Set(m.pk ?? [])
   const target = at ? lines[at.r] : null
   const gone = target ? m.mark?.(target) === "gone" : false
+
+  const act = useRef<Act>(null!)
+  act.current = {
+    press: (p, extend, right) => {
+      if (right && has(sel, p.r, p.c)) return
+      if (draft) commit()
+      pick(p, extend)
+      drag.current = "cell"
+    },
+    over: (p) => drag.current === "cell" && pick(p, true),
+    line: (r, extend) => {
+      if (draft) commit()
+      rows(r, extend)
+      drag.current = "row"
+    },
+    sweep: (r) => drag.current === "row" && rows(r, true),
+    begin,
+    type: (v) => setDraft({ v, touched: true }),
+    drop: () => {
+      setDraft(null)
+      box.current?.focus()
+    },
+    commit,
+    pick: (l, col, v) => {
+      m.edit?.(l, col, v)
+      shut()
+    },
+    shut,
+  }
 
   const resize = (i: number, x0: number) => {
     const w0 = w[i]
@@ -258,15 +295,17 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger render={<div ref={box} tabIndex={0} onKeyDown={key} className="relative h-full min-h-0 overflow-auto outline-none select-none" />}>
+      <ContextMenuTrigger
+        render={<div ref={box} tabIndex={0} onKeyDown={key} className="relative h-full min-h-0 overflow-auto outline-none select-none [contain:strict]" />}
+      >
         <div style={{ width: total, height: HEAD + v.getTotalSize() }} className="relative">
-          <div className="sticky top-0 z-20 flex border-b bg-background" style={{ height: HEAD, width: total }}>
+          <div className="sticky top-0 z-20 flex border-y bg-background" style={{ height: HEAD, width: total }}>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
                   <button
                     title="Colunas"
-                    className="sticky left-0 z-10 flex shrink-0 items-center justify-end gap-1 bg-background pr-3 font-mono text-[11px] text-faint hover:text-foreground aria-expanded:text-foreground"
+                    className="sticky left-0 z-10 flex shrink-0 items-center justify-end gap-1 bg-background pr-3 font-mono text-xs text-faint hover:text-foreground aria-expanded:text-foreground"
                     style={{ width: GUT }}
                   />
                 }
@@ -295,7 +334,6 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
                       checked={seen}
                       disabled={seen && cols.length === 1}
                       onCheckedChange={(v) => hide(v ? off.filter((x) => x !== c.name) : [...off, c.name])}
-                      className="font-mono text-xs"
                     >
                       {c.name}
                     </DropdownMenuCheckboxItem>
@@ -303,23 +341,25 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
-            {cols.map(({ c, i }, ci) => {
+            <div className="shrink-0" style={{ width: left[first] }} />
+            {cols.slice(first, final + 1).map(({ c, i, w }, k) => {
+              const ci = first + k
               const s = sorted(c.name)
               return (
                 <div
                   key={c.name + i}
                   onClick={(e) => (e.ctrlKey || e.metaKey || !m.onSort ? column(ci, e.shiftKey) : m.onSort(c.name))}
                   className={cn("group relative flex shrink-0 flex-col justify-center px-3", c.kind === "num" && "items-end text-right")}
-                  style={{ width: wid(i) }}
+                  style={{ width: w }}
                 >
-                  <span className="flex max-w-full items-center gap-1 text-[12px] font-medium">
+                  <span className="flex max-w-full items-center gap-1 text-[13px] font-semibold">
                     {pk.has(c.name) && <KeyRound className="size-3 shrink-0 text-faint" />}
                     <span className="truncate">{c.name}</span>
                     {m.hidden?.(c) && <EyeOff className="size-3 shrink-0 text-sensitive" />}
-                    {s === true && <ArrowUp className="size-3 shrink-0" />}
-                    {s === false && <ArrowDown className="size-3 shrink-0" />}
+                    {s === true && <ArrowUp className="size-3 shrink-0 text-pencil" />}
+                    {s === false && <ArrowDown className="size-3 shrink-0 text-pencil" />}
                   </span>
-                  <span className="max-w-full truncate font-mono text-[10px] text-faint lowercase">{c.ty}</span>
+                  <span className="max-w-full truncate text-xs text-faint">{c.ty}</span>
                   {cols.length > 1 && (
                     <button
                       title="Ocultar coluna"
@@ -346,103 +386,29 @@ export function Grid({ grid, m = {} }: { grid: Data; m?: Model }) {
             })}
           </div>
           {v.getVirtualItems().map((it) => {
-            const l = lines[it.index]
-            const mk = m.mark?.(l) ?? null
+            const on = at?.r === it.index
+            const inside = multi && has(sel, it.index)
             return (
-              <div
+              <Row
                 key={it.key}
-                className={cn(
-                  "absolute top-0 left-0 flex border-b border-line",
-                  mk === "new" && "bg-added-soft",
-                  mk === "gone" && "bg-removed-soft text-faint line-through",
-                )}
-                style={{ height: ROW, width: total, transform: `translateY(${it.start}px)` }}
-              >
-                <div
-                  onMouseDown={(e) => {
-                    if (draft) commit()
-                    rows(it.index, e.shiftKey)
-                    drag.current = "row"
-                  }}
-                  onMouseEnter={() => drag.current === "row" && rows(it.index, true)}
-                  className={cn(
-                    "sticky left-0 z-10 flex shrink-0 cursor-default items-center justify-end bg-background pr-3 font-mono text-[11px] text-faint no-underline",
-                    (at?.r === it.index || (multi && has(sel, it.index))) && "text-foreground",
-                    mk === "new" && "bg-[color-mix(in_srgb,var(--added)_12%,var(--background))] text-added shadow-[inset_2px_0_0_var(--added)]",
-                    mk === "gone" && "bg-[color-mix(in_srgb,var(--removed)_11%,var(--background))] text-removed shadow-[inset_2px_0_0_var(--removed)]",
-                  )}
-                  style={{ width: GUT }}
-                >
-                  {mk === "new" ? "+" : mk === "gone" ? "−" : l.kind === "row" ? (m.base ?? 0) + l.i + 1 : ""}
-                </div>
-                {cols.map(({ c, i }, ci) => {
-                  const val = get(l, c.name)
-                  const was = m.was?.(l, c.name)
-                  const on = at?.r === it.index && at?.c === ci
-                  const editing = on && draft
-                  const picker = on && open ? m.ed?.(c.name) : undefined
-                  return (
-                    <div
-                      key={i}
-                      onMouseDown={(e) => {
-                        if (e.button === 2 && has(sel, it.index, ci)) return
-                        if (draft) commit()
-                        pick({ r: it.index, c: ci }, e.shiftKey)
-                        drag.current = "cell"
-                      }}
-                      onMouseEnter={() => drag.current === "cell" && pick({ r: it.index, c: ci }, true)}
-                      onDoubleClick={() => begin({ r: it.index, c: ci })}
-                      title={was !== undefined ? `antes: ${text(was)}` : undefined}
-                      className={cn(
-                        "relative flex shrink-0 items-center px-3 font-mono text-[12px] whitespace-nowrap",
-                        tone[c.kind],
-                        val === null && "text-null italic",
-                        was !== undefined && "bg-pending-soft shadow-[inset_2px_0_0_var(--pending)]",
-                        multi && has(sel, it.index, ci) && "bg-hover",
-                        on && !editing && "outline outline-1 -outline-offset-1 outline-foreground",
-                      )}
-                      style={{ width: wid(i) }}
-                    >
-                      <span className="w-full truncate">{l.kind === "new" && val === null ? (c.name && pk.has(c.name) ? "auto" : "") : show(val, c.kind)}</span>
-                      {picker && (
-                        <Picker
-                          ed={picker}
-                          value={val}
-                          onPick={(x) => {
-                            m.edit?.(l, c.name, x)
-                            shut()
-                          }}
-                          onClose={shut}
-                        />
-                      )}
-                      {editing && (
-                        <input
-                          autoFocus
-                          value={draft.v}
-                          onChange={(e) => setDraft({ v: e.target.value, touched: true })}
-                          onBlur={() => commit()}
-                          onKeyDown={(e) => {
-                            e.stopPropagation()
-                            if (e.key === "Escape") {
-                              setDraft(null)
-                              box.current?.focus()
-                            }
-                            if (e.key === "Enter") {
-                              e.preventDefault()
-                              commit({ r: Math.min(lines.length - 1, it.index + 1), c: ci })
-                            }
-                            if (e.key === "Tab") {
-                              e.preventDefault()
-                              commit({ r: it.index, c: Math.max(0, Math.min(last, ci + (e.shiftKey ? -1 : 1))) })
-                            }
-                          }}
-                          className="absolute inset-0 bg-background px-3 font-mono text-[12px] text-foreground not-italic outline outline-1 -outline-offset-1 outline-foreground select-text"
-                        />
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
+                r={it.index}
+                l={lines[it.index]}
+                start={it.start}
+                width={total}
+                slots={cols}
+                first={first}
+                final={final}
+                skip={left[first] ?? 0}
+                pk={pk}
+                m={m}
+                g={grid}
+                at={on ? at.c : -1}
+                from={inside ? sel!.c0 : -1}
+                to={inside ? sel!.c1 : -1}
+                open={on && open}
+                draft={on ? draft : null}
+                act={act}
+              />
             )
           })}
         </div>
