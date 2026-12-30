@@ -77,6 +77,11 @@ export function Grid({ grid, m = none }: { grid: Data; m?: Model }) {
   const [open, setOpen] = useState(false)
   const drag = useRef<"cell" | "row" | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const pen = useRef<Draft | null>(null)
+  const write = (d: Draft | null) => {
+    pen.current = d
+    setDraft(d)
+  }
   const [off, setOff] = useState(() => read(m.save))
 
   const sig = grid.cols.map((c) => c.name).join("|")
@@ -182,12 +187,13 @@ export function Grid({ grid, m = none }: { grid: Data; m?: Model }) {
     const e = m.ed?.(col)
     if (e && (seed === undefined || e.kind === "enum")) return setOpen(true)
     const cur = get(lines[p.r], cols[p.c])
-    setDraft({ v: seed ?? (cur === null ? "" : text(cur)), touched: seed !== undefined })
+    write({ v: seed ?? (cur === null ? "" : text(cur)), touched: seed !== undefined })
   }
 
   const commit = (next?: Pos) => {
-    if (draft && at && draft.touched) m.edit?.(lines[at.r], cols[at.c].c.name, draft.v)
-    setDraft(null)
+    const d = pen.current
+    if (d?.touched && at) m.edit?.(lines[at.r], cols[at.c].c.name, d.v)
+    write(null)
     if (next) {
       const p = { r: Math.min(lines.length - 1, next.r), c: Math.max(0, Math.min(last, next.c)) }
       pick(p, false)
@@ -269,9 +275,9 @@ export function Grid({ grid, m = none }: { grid: Data; m?: Model }) {
     },
     sweep: (r) => drag.current === "row" && rows(r, true),
     begin,
-    type: (v) => setDraft({ v, touched: true }),
+    type: (v) => write({ v, touched: true }),
     drop: () => {
-      setDraft(null)
+      write(null)
       box.current?.focus()
     },
     commit,
