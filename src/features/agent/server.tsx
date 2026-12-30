@@ -1,4 +1,4 @@
-import { Check, Copy, RefreshCw } from "lucide-react"
+import { Check, Copy, Eye, EyeOff, RefreshCw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -45,6 +45,7 @@ function Toggle({ name, note, on, set }: { name: string; note: string; on: boole
 export function Server() {
   const mcp = useAgent((s) => s.mcp)
   const set = useAgent((s) => s.set)
+  const [show, setShow] = useState(false)
   const [icon, run] = useCopy(mcp ? `claude mcp add --transport http dumb-db ${mcp.url} --header "Authorization: Bearer ${mcp.token}"` : "")
   if (!mcp) return null
   const flip = (on: boolean) => attempt(async () => set(await ipc.mcpSwitch(on)))
@@ -71,7 +72,17 @@ export function Server() {
           <CopyIcon text={mcp.url} label="Copiar endereço" />
         </Fact>
         <Fact name="Token">
-          ••••••••
+          {!show && "••••••••"}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={show ? "Esconder token" : "Mostrar token"}
+            title={show ? "Esconder token" : "Mostrar token"}
+            onClick={() => setShow(!show)}
+            className="text-faint"
+          >
+            {show ? <EyeOff /> : <Eye />}
+          </Button>
           <CopyIcon text={mcp.token} label="Copiar token" />
           <Button
             variant="ghost"
@@ -84,6 +95,7 @@ export function Server() {
             <RefreshCw />
           </Button>
         </Fact>
+        {show && <p className="pb-2 font-mono text-[13px] break-all text-muted-foreground select-text">{mcp.token}</p>}
       </div>
       <Button variant="outline" onClick={run} className="w-fit">
         {icon}
