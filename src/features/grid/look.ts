@@ -1,7 +1,7 @@
 import type { Cell, Col, Grid } from "@/lib/types"
 
 export const tone: Record<Col["kind"], string> = {
-  num: "text-num text-right",
+  num: "text-num",
   date: "text-date",
   text: "text-foreground",
   bool: "text-num",
@@ -23,7 +23,7 @@ export function widths(g: Grid) {
       const v = r[i]
       return Math.max(m, v === null ? 4 : typeof v === "string" ? Math.min(v.length, 48) : Math.min(v.hex.length + 2, 24))
     }, 0)
-    const chars = Math.max(c.name.length + 3, c.ty.length, longest)
-    return Math.round(Math.min(360, Math.max(72, chars * 7.4 + 26)))
+    const wide = Math.max(c.name.length * 7.4 + 20, c.ty.length * 7.8, longest * 8.1)
+    return Math.round(Math.min(360, Math.max(64, wide + 26)))
   })
 }

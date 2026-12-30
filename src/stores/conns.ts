@@ -4,6 +4,7 @@ import { ipc } from "@/lib/ipc"
 import type { Conn, Fail, Overview, Table } from "@/lib/types"
 
 interface State {
+  ready: boolean
   list: Conn[]
   live: Record<string, Overview>
   active: string | null
@@ -15,11 +16,13 @@ interface State {
   connect: (id: string) => Promise<void>
   pick: (id: string, db: string) => Promise<void>
   close: (id: string) => Promise<void>
+  remove: (id: string) => Promise<void>
 }
 
 export const key = (id: string, db: string) => `${id}/${db}`
 
 export const useConns = create<State>((set, get) => ({
+  ready: false,
   list: [],
   live: {},
   active: null,
@@ -27,7 +30,7 @@ export const useConns = create<State>((set, get) => ({
   tables: {},
   busy: {},
   fail: {},
-  load: async () => set({ list: await ipc.conns() }),
+  load: async () => set({ list: await ipc.conns(), ready: true }),
   connect: async (id) => {
     set((s) => {
       const fail = { ...s.fail }
@@ -58,5 +61,14 @@ export const useConns = create<State>((set, get) => ({
       delete live[id]
       return { live }
     })
+  },
+  remove: async (id) => {
+    await ipc.remove(id)
+    set((s) => {
+      const live = { ...s.live }
+      delete live[id]
+      return { live, active: s.active === id ? null : s.active }
+    })
+    await get().load()
   },
 }))

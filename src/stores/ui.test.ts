@@ -19,7 +19,7 @@ describe("painel lateral", () => {
       getItem: (k: string) => saved[k] ?? null,
       setItem: (k: string, v: string) => (saved[k] = v),
     })
-    useUi.setState({ side: true, panel: "db" })
+    useUi.setState({ side: true })
   })
 
   afterEach(() => vi.unstubAllGlobals())

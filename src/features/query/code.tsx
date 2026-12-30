@@ -5,7 +5,7 @@ import type { Engine } from "@/lib/types"
 
 import { classes, parser } from "./lang"
 
-export function Code({ text, engine }: { text: string; engine?: Engine }) {
+export default function Code({ text, engine }: { text: string; engine?: Engine }) {
   const parts = useMemo(() => {
     const out: [string, string][] = []
     highlightCode(
@@ -19,7 +19,7 @@ export function Code({ text, engine }: { text: string; engine?: Engine }) {
   }, [text, engine])
 
   return (
-    <pre className="px-4 font-mono text-[12px] leading-5 whitespace-pre-wrap text-foreground select-text">
+    <pre className="px-4 font-mono text-[13px] leading-[1.65] whitespace-pre-wrap text-foreground select-text">
       {parts.map(([s, c], i) =>
         c ? (
           <span key={i} className={c}>

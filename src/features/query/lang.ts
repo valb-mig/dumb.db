@@ -12,10 +12,10 @@ const marks = [
   { tag: [t.keyword, t.operatorKeyword, t.typeName], color: "var(--kw)", class: "text-kw" },
   { tag: [t.string, t.special(t.string)], color: "var(--str)", class: "text-str" },
   { tag: [t.number, t.bool, t.null], color: "var(--num)", class: "text-num" },
-  { tag: [t.lineComment, t.blockComment, t.comment], color: "var(--cmt)", class: "text-cmt italic", fontStyle: "italic" },
+  { tag: [t.lineComment, t.blockComment, t.comment], color: "var(--cmt)", class: "text-cmt" },
   { tag: [t.punctuation, t.operator, t.separator], color: "var(--faint)", class: "text-faint" },
 ]
 
-export const style = HighlightStyle.define(marks.map(({ tag, color, fontStyle }) => ({ tag, color, fontStyle })))
+export const style = HighlightStyle.define(marks.map(({ tag, color }) => ({ tag, color })))
 
 export const classes = tagHighlighter(marks.map(({ tag, class: c }) => ({ tag, class: c })))

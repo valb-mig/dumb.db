@@ -42,14 +42,14 @@ describe("edição pendente", () => {
 
   it("excluir linha descarta as edições dela", () => {
     let p = edit(empty(), grid, 1, "obs", "x")
-    p = remove(p, 1)
+    p = remove(p, grid, 1)
     expect(p.edits[1]).toBeUndefined()
     expect(size(p)).toBe(1)
     expect(edit(p, grid, 1, "obs", "y")).toBe(p)
   })
 
   it("excluir de novo restaura a linha", () => {
-    expect(size(remove(remove(empty(), 0), 0))).toBe(0)
+    expect(size(remove(remove(empty(), grid, 0), grid, 0))).toBe(0)
   })
 
   it("linha nova descartada some sem virar delete", () => {
@@ -77,7 +77,17 @@ describe("edição pendente", () => {
   it("lote mistura update, insert e delete na ordem da barra", () => {
     let p = edit(empty(), grid, 0, "obs", "a")
     p = fill(add(p, "n1"), "n1", "obs", "nova")
-    p = remove(p, 1)
+    p = remove(p, grid, 1)
     expect(batch(p, grid, target, ["id_pedido"]).changes.map((c) => c.op)).toEqual(["update", "insert", "delete"])
+  })
+
+  it("edição feita num resultado nunca é gravada em outro com as linhas em outra ordem", () => {
+    const p = edit(empty(), grid, 0, "obs", "Pago")
+    const turned = { ...grid, rows: [...grid.rows].reverse() }
+    expect(() => batch(p, turned, target, ["id_pedido"])).toThrow("Nada foi gravado")
+    expect(batch(edit(p, turned, 1, "obs", "x"), turned, target, ["id_pedido"]).changes).toEqual([
+      { op: "update", key: [["id_pedido", "1"]], set: [["obs", "x"]] },
+    ])
+    expect(batch(remove(p, turned, 0), turned, target, ["id_pedido"]).changes).toEqual([{ op: "delete", key: [["id_pedido", "2"]] }])
   })
 })

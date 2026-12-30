@@ -1,6 +1,6 @@
 import type { Cell } from "./types"
 
-const units = ["B", "KiB", "MiB", "GiB", "TiB"]
+const units = ["B", "KB", "MB", "GB", "TB"]
 
 export function size(bytes: number | null | undefined) {
   if (bytes == null) return ""
@@ -10,7 +10,7 @@ export function size(bytes: number | null | undefined) {
     v /= 1024
     i++
   }
-  return `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${units[i]}`
+  return `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${units[i]}`
 }
 
 export function count(n: number | null | undefined) {

@@ -1,15 +1,23 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
-import type { Col, Conn, Grid as Data } from "@/lib/types"
+import { Export } from "@/components/export"
+import { Seg } from "@/components/seg"
+import { count } from "@/lib/format"
+import type { Conn, Grid as Data } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { sideways } from "@/lib/wheel"
+import { discard, sure } from "@/stores/sure"
 
 import { Sheet } from "./sheet"
 
-const name = (g: Data, i: number) => {
-  const t = g.cols.find((c) => c.origin)?.origin?.table
-  return t ? t.split(".").pop()! : `Resultado ${i + 1}`
-}
+const table = (g: Data) =>
+  g.cols
+    .find((c) => c.origin)
+    ?.origin?.table.split(".")
+    .pop()
+
+const lines = (n: number) => `${count(n)} ${n === 1 ? "linha" : "linhas"}`
+
+const took = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} s`)
 
 interface Props {
   list: Data[]
@@ -17,67 +25,56 @@ interface Props {
   conn: Conn
   db: string | null
   on: boolean
+  busy: boolean
   dirty: boolean
-  onPick: (g: Data) => void
   onSaved: (i: number, g: Data) => void
   onDirty: (d: boolean) => void
 }
 
-export function Results({ list, error, conn, db, on, dirty, onPick, onSaved, onDirty }: Props) {
-  const [i, setI] = useState(0)
-  useEffect(
-    () =>
-      setI(
-        Math.max(
-          0,
-          list.findIndex((g) => g.cols.length > 0),
-        ),
-      ),
-    [list],
+export function Results({ list, error, conn, db, on, busy, dirty, onSaved, onDirty }: Props) {
+  const [i, setI] = useState(() =>
+    Math.max(
+      0,
+      list.findIndex((g) => g.cols.length > 0),
+    ),
   )
-  useEffect(() => {
-    if (list[i]) onPick(list[i])
-  }, [list, i])
 
-  const hidden = (c: Col) => !!c.origin && conn.mask.some((s) => `${s.db}.${s.table}` === c.origin!.table && s.col === c.origin!.col)
+  const pick = async (n: number) => {
+    if (n !== i && (!dirty || (await sure(discard)))) setI(n)
+  }
+
   const g = list[i]
 
   if (error)
-    return (
-      <div className="flex-1 overflow-auto px-6 py-5">
-        <p className="font-mono text-[12px] whitespace-pre-wrap text-removed select-text">{error}</p>
-      </div>
-    )
+    return <p className="min-h-0 flex-1 overflow-auto px-8 py-3 font-mono text-[13px] whitespace-pre-wrap text-removed select-text @max-md:px-4">{error}</p>
 
-  if (!g) return <div className="flex flex-1 items-center justify-center text-[13px] text-faint">Execute para ver o resultado.</div>
+  if (!g) return <p className="flex flex-1 items-center justify-center text-faint">Execute para ver o resultado.</p>
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {list.length > 1 && (
-        <div
-          onWheel={sideways}
-          className="flex h-9 shrink-0 items-center gap-4 overflow-x-auto border-b px-4 text-[12.5px] whitespace-nowrap [scrollbar-width:none]"
-        >
-          {list.map((x, j) => (
-            <button
-              key={j}
-              onClick={() => j !== i && (!dirty || confirm("Descartar as alterações pendentes?")) && setI(j)}
-              className={cn("flex shrink-0 items-baseline gap-1.5 text-faint hover:text-foreground", i === j && "text-foreground")}
-            >
-              {name(x, j)}
-              <span className="font-mono text-[10.5px] text-faint">
-                {x.cols.length ? `${x.rows.length} × ${x.cols.length}` : `${x.affected ?? 0} afetadas`}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
+    <div inert={busy} className={cn("flex min-h-0 flex-1 flex-col", busy && "opacity-60")}>
+      <div className="flex shrink-0 flex-wrap items-center gap-3 px-8 pb-3 @max-md:px-4">
+        {list.length > 1 && (
+          <Seg
+            value={String(i)}
+            onChange={(v) => pick(+v)}
+            items={list.map((x, j) => [
+              String(j),
+              <>
+                {table(x) ?? `Resultado ${j + 1}`}
+                <span className="text-[13px] font-normal text-faint">{x.cols.length ? lines(x.rows.length) : `${count(x.affected ?? 0)} afetadas`}</span>
+              </>,
+            ])}
+          />
+        )}
+        <p className="mr-auto text-faint">{list.length > 1 || !g.cols.length ? `Levou ${took(g.ms)}` : `${lines(g.rows.length)}, levou ${took(g.ms)}`}</p>
+        {!!g.cols.length && <Export conn={conn.id} src={{ kind: "rows", cols: g.cols, rows: g.rows }} name={table(g) ?? "resultado"} />}
+      </div>
       {g.cols.length ? (
-        <Sheet key={i} g={g} conn={conn} db={db} on={on} hidden={hidden} onSaved={(x) => onSaved(i, x)} onDirty={onDirty} />
+        <Sheet key={i} g={g} conn={conn} db={db} on={on} onSaved={(x) => onSaved(i, x)} onDirty={onDirty} />
       ) : (
-        <div className="flex flex-1 items-center justify-center text-[13px] text-muted-foreground">
-          {(g.affected ?? 0).toLocaleString("pt-BR")} {g.affected === 1 ? "linha afetada" : "linhas afetadas"}
-        </div>
+        <p className="flex flex-1 items-center justify-center text-muted-foreground">
+          {count(g.affected ?? 0)} {g.affected === 1 ? "linha afetada" : "linhas afetadas"}
+        </p>
       )}
     </div>
   )

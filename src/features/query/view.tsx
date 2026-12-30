@@ -1,36 +1,43 @@
 import type { EditorView } from "@codemirror/view"
-import { Check, ChevronDown, Play } from "lucide-react"
-import { useCallback, useMemo, useRef, useState } from "react"
+import { Check, ChevronsUpDown, History, Play, TextAlignStart } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
-import { Dot } from "@/app/dot"
+import { Mark } from "@/components/origin"
+import { Strip } from "@/components/strip"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { color } from "@/lib/conn"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ipc } from "@/lib/ipc"
 import type { Column, Fail, Grid } from "@/lib/types"
 import { key, useConns } from "@/stores/conns"
+import { discard, sure } from "@/stores/sure"
 import { type Tab, useTabs } from "@/stores/tabs"
-import { useUi } from "@/stores/ui"
 
 import { Editor } from "./editor"
 import { Results } from "./results"
 
 type Q = Extract<Tab, { kind: "query" }>
 
+interface Out {
+  run: number
+  db: string | null
+  list: Grid[]
+  error: string | null
+}
+
 const lang = { mysql: "mysql", postgres: "postgresql", sqlite: "sqlite" } as const
 
-export function QueryView({ tab, on, onDirty }: { tab: Q; on: boolean; onDirty: (d: boolean) => void }) {
+export default function QueryView({ tab, on }: { tab: Q; on: boolean }) {
   const conn = useConns((s) => s.list.find((c) => c.id === tab.conn))
   const live = useConns((s) => s.live[tab.conn])
   const tables = useConns((s) => (tab.db ? s.tables[key(tab.conn, tab.db)] : undefined))
   const write = useTabs((s) => s.write)
-  const stat = useUi((s) => s.stat)
-  const show = useUi((s) => s.show)
-  const [list, setList] = useState<Grid[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const open = useTabs((s) => s.open)
+  const hold = useTabs((s) => s.hold)
+  const [out, setOut] = useState<Out>({ run: 0, db: null, list: [], error: null })
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [split, setSplit] = useState(42)
+  const [part, setPart] = useState(false)
   const ed = useRef<EditorView | null>(null)
   const box = useRef<HTMLDivElement>(null)
 
@@ -57,39 +64,19 @@ export function QueryView({ tab, on, onDirty }: { tab: Q; on: boolean; onDirty: 
   const run = async (sel: string | null) => {
     const sql = (sel ?? tab.sql).trim()
     if (!sql || busy) return
-    if (dirty && !confirm("Descartar as alterações pendentes?")) return
+    if (dirty && !(await sure(discard))) return
+    const db = tab.db
     setBusy(true)
-    setError(null)
-    try {
-      setList(await ipc.query(tab.conn, tab.db, sql))
-    } catch (e) {
-      setList([])
-      setError((e as Fail).message ?? String(e))
-      stat(tab.id, null)
-    } finally {
-      setBusy(false)
-    }
+    const got = await ipc.query(tab.conn, db, sql).then(
+      (list) => ({ list, error: null }),
+      (e: Fail) => ({ list: [], error: e.message ?? String(e) }),
+    )
+    setOut((o) => ({ run: o.run + 1, db, ...got }))
+    setDirty(false)
+    setBusy(false)
   }
 
-  const mark = useCallback(
-    (d: boolean) => {
-      setDirty(d)
-      onDirty(d)
-    },
-    [onDirty],
-  )
-
-  const pick = (g: Grid) =>
-    stat(tab.id, {
-      rows: g.cols.length ? g.rows.length : (g.affected ?? 0),
-      ms: g.ms,
-      src: g.cols.length ? { kind: "rows", cols: g.cols, rows: g.rows } : undefined,
-      name:
-        g.cols
-          .find((c) => c.origin)
-          ?.origin?.table.split(".")
-          .pop() ?? "resultado",
-    })
+  useEffect(() => hold(tab.id, dirty ? discard : null), [dirty, hold, tab.id])
 
   const tidy = async () => {
     const v = ed.current
@@ -120,75 +107,92 @@ export function QueryView({ tab, on, onDirty }: { tab: Q; on: boolean; onDirty: 
     e.preventDefault()
   }
 
+  const names = useMemo(() => tables?.map((t) => t.name) ?? [], [tables])
+
   if (!conn) return null
 
   return (
-    <div ref={box} className="flex min-h-0 flex-1 flex-col">
-      <div className="relative flex min-h-0 flex-col" style={{ height: `${split}%` }}>
-        <div className="min-h-0 flex-1">
-          <Editor
-            value={tab.sql}
-            engine={conn.engine}
-            tables={tables?.map((t) => t.name) ?? []}
-            cols={cols}
-            onChange={(v) => write(tab.id, v)}
-            onRun={run}
-            view={(v) => (ed.current = v)}
-          />
-        </div>
-        <div className="flex h-11 shrink-0 items-center gap-2 px-4 @max-md:px-2">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Strip
+        title={tab.title}
+        note={
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <button className="flex h-7 min-w-0 items-center gap-2 rounded-md px-2 text-[12.5px] whitespace-nowrap hover:bg-hover aria-expanded:bg-hover" />
+                <button
+                  aria-label="Trocar de banco"
+                  className="flex min-w-0 items-center gap-1.5 text-muted-foreground hover:text-foreground aria-expanded:text-foreground"
+                />
               }
             >
-              <Dot color={color(conn)} />
-              <span className="truncate font-medium @max-md:hidden">{conn.name}</span>
-              <span className="text-faint @max-md:hidden">/</span>
-              <span className="truncate text-muted-foreground">{tab.db ?? "—"}</span>
-              <ChevronDown className="size-3.5 shrink-0 text-faint" />
+              <Mark conn={conn} />
+              <span className="truncate">{conn.name}</span>
+              <span className="truncate text-faint">/ {tab.db ?? "nenhum banco"}</span>
+              <ChevronsUpDown className="size-3.5 shrink-0 text-faint" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52">
               {(live?.dbs ?? []).map((d) => (
-                <DropdownMenuItem key={d} onClick={() => setDb(d)} className="font-mono text-xs">
+                <DropdownMenuItem key={d} onClick={() => setDb(d)}>
                   {d}
                   {d === tab.db && <Check className="ml-auto size-3.5" />}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <div className="ml-auto flex shrink-0">
-            <Button size="sm" onClick={() => run(null)} disabled={busy} className="rounded-r-none">
-              <Play className="size-3" />
-              Executar
+        }
+        actions={
+          <>
+            <Button variant="ghost" title="Histórico" onClick={() => open({ kind: "history", conn: tab.conn })}>
+              <History />
+              <span className="@max-xl:hidden">Histórico</span>
             </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button size="sm" className="rounded-l-none border-l border-background/20 px-1.5" />}>
-                <ChevronDown className="size-3.5" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={selection}>Executar seleção</DropdownMenuItem>
-                <DropdownMenuItem onClick={tidy}>Formatar</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => show("history")}>Histórico</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button variant="ghost" title="Formatar" onClick={tidy}>
+              <TextAlignStart />
+              <span className="@max-xl:hidden">Formatar</span>
+            </Button>
+            <Button onClick={selection} disabled={busy} title="Ctrl+Enter">
+              <Play />
+              {part ? "Executar seleção" : "Executar"}
+            </Button>
+          </>
+        }
+      />
+      <div ref={box} className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 shrink-0 px-8 @max-md:px-4" style={{ height: `${split}%` }}>
+          <div className="h-full overflow-hidden rounded-lg">
+            <Editor
+              value={tab.sql}
+              engine={conn.engine}
+              tables={names}
+              cols={cols}
+              onChange={(v) => write(tab.id, v)}
+              onRun={run}
+              onPick={setPart}
+              view={(v) => (ed.current = v)}
+            />
           </div>
         </div>
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          onMouseDown={drag}
+          className="group flex h-3 shrink-0 cursor-row-resize items-center justify-center"
+        >
+          <span className="h-1 w-10 rounded-full group-hover:bg-border" />
+        </div>
+        <Results
+          key={out.run}
+          list={out.list}
+          error={out.error}
+          conn={conn}
+          db={out.db}
+          on={on}
+          busy={busy}
+          dirty={dirty}
+          onSaved={(i, g) => setOut((o) => ({ ...o, list: o.list.map((x, j) => (j === i ? g : x)) }))}
+          onDirty={setDirty}
+        />
       </div>
-      <div onMouseDown={drag} className="relative h-px shrink-0 cursor-row-resize bg-border after:absolute after:inset-x-0 after:-inset-y-1.5" />
-      <Results
-        list={list}
-        error={error}
-        conn={conn}
-        db={tab.db}
-        on={on}
-        dirty={dirty}
-        onPick={pick}
-        onSaved={(i, g) => setList((s) => s.map((x, j) => (j === i ? g : x)))}
-        onDirty={mark}
-      />
     </div>
   )
 }

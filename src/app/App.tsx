@@ -1,22 +1,20 @@
-import { useCallback, useEffect, useState } from "react"
+import { lazy, Suspense, useEffect } from "react"
 
 import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { Asks } from "@/features/agent/asks"
 import { Side } from "@/features/conn/side"
-import { Migrate } from "@/features/migrate/dialog"
-import { Prefs } from "@/features/prefs/dialog"
 import { onBus } from "@/lib/ipc"
 import { cn } from "@/lib/utils"
 import { useAgent } from "@/stores/agent"
 import { useConns } from "@/stores/conns"
-import { nextQuery, useTabs } from "@/stores/tabs"
+import { useSure } from "@/stores/sure"
+import { useTabs } from "@/stores/tabs"
 import { slim, useUi } from "@/stores/ui"
 
 import { Pane } from "./pane"
-import { Rail } from "./rail"
-import { Status } from "./status"
 import { Tabs } from "./tabs"
+
+const Sure = lazy(() => import("./sure"))
 
 const last = () => {
   try {
@@ -27,10 +25,10 @@ const last = () => {
 }
 
 export function App() {
-  const [dirty, setDirty] = useState<Record<string, boolean>>({})
   const side = useUi((s) => s.side)
+  const held = useTabs((s) => !!s.active && !!s.held[s.active])
   const fold = useUi((s) => s.fold)
-  const onDirty = useCallback((tab: string, d: boolean) => setDirty((s) => (s[tab] === d ? s : { ...s, [tab]: d })), [])
+  const asking = useSure((s) => !!s.ask)
 
   useEffect(() => {
     const { load, connect } = useConns.getState()
@@ -76,11 +74,11 @@ export function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return
-      const { tabs, active, open, close } = useTabs.getState()
+      const { active, ask, shut } = useTabs.getState()
       const { active: conn, db } = useConns.getState()
       if (e.key === "t" && conn) {
         e.preventDefault()
-        open({ kind: "query", conn, db: db[conn] ?? null, title: nextQuery(tabs), sql: "" })
+        ask(conn, db[conn] ?? null)
       }
       if (e.key === "b") {
         e.preventDefault()
@@ -88,7 +86,7 @@ export function App() {
       }
       if (e.key === "w" && active) {
         e.preventDefault()
-        close(active)
+        shut(active)
       }
     }
     window.addEventListener("keydown", key)
@@ -96,26 +94,18 @@ export function App() {
   }, [])
 
   return (
-    <TooltipProvider delay={500}>
-      <div
-        className={cn(
-          "relative grid h-screen grid-cols-[48px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]",
-          side && "md:grid-cols-[48px_264px_minmax(0,1fr)]",
-        )}
-      >
-        <Rail />
+    <>
+      <div className={cn("relative grid h-screen grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]", side && "md:grid-cols-[272px_minmax(0,1fr)]")}>
         {side && <Side />}
         <main className="@container flex min-h-0 min-w-0 flex-col">
-          <Tabs dirty={dirty} />
-          <Pane onDirty={onDirty} />
+          <Tabs />
+          <Pane />
         </main>
-        <Status />
-        {side && <div onClick={fold} className="absolute top-0 right-0 bottom-7 left-12 z-30 bg-black/50 md:hidden" />}
+        {side && <div onClick={fold} className="absolute inset-0 z-30 bg-veil md:hidden" />}
       </div>
-      <Migrate />
-      <Prefs />
-      <Toaster position="bottom-right" theme="dark" visibleToasts={4} />
+      <Toaster position="bottom-right" offset={{ bottom: held ? 84 : 24, right: 24 }} visibleToasts={4} />
       <Asks />
-    </TooltipProvider>
+      <Suspense>{asking && <Sure />}</Suspense>
+    </>
   )
 }

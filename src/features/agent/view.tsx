@@ -1,110 +1,141 @@
-import { Settings } from "lucide-react"
-import { useEffect, useState } from "react"
+import { Pencil } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
 
-import { Dot } from "@/app/dot"
-import { color } from "@/lib/conn"
-import type { Note } from "@/lib/types"
+import { Origin } from "@/components/origin"
+import { Page, Section, Split } from "@/components/page"
+import { Button } from "@/components/ui/button"
+import Code from "@/features/query/code"
+import { days } from "@/lib/days"
+import type { Ask, Fail, Note } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { useAgent } from "@/stores/agent"
 import { useConns } from "@/stores/conns"
-import { useUi } from "@/stores/ui"
 
-import { days, hm, label } from "./fmt"
+import { hm, label, when, wish } from "./fmt"
+import { Auto, Server } from "./server"
 
-const tone = (n: Note) =>
-  n.bad ? "text-removed" : n.tag === "na fila" ? "text-pending" : n.tag?.includes("mascarad") ? "text-sensitive" : "text-muted-foreground"
+const STEP = 50
 
-function Row({ n }: { n: Note }) {
-  const c = useConns((s) => s.list.find((x) => x.name === n.conn))
+function Item({ a, first }: { a: Ask; first: boolean }) {
+  const c = useConns((s) => s.list.find((x) => x.id === a.conn))
+  const decide = useAgent((s) => s.decide)
+  const review = useAgent((s) => s.review)
+  const [busy, setBusy] = useState(false)
+
+  const go = async (ok: boolean) => {
+    setBusy(true)
+    try {
+      await decide(a.id, ok)
+    } catch (e) {
+      toast.error((e as Fail).message ?? String(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-pencil p-4">
+      <div>
+        <h3 className="text-base font-semibold first-letter:uppercase">{wish(a)}</h3>
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-faint">
+          <Origin conn={c} name={a.name} db={a.db} />
+          <span>
+            {label(a.client)}, {when(a.at)}
+          </span>
+        </p>
+      </div>
+      {a.why && <p className="text-muted-foreground select-text">{a.why}</p>}
+      <div className="max-h-72 overflow-auto rounded-md bg-card py-2">
+        <Code text={a.sql} engine={c?.engine} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant={first ? "default" : "outline"} onClick={() => go(true)} disabled={busy}>
+          {a.limit != null ? "Aprovar leitura" : "Aprovar e executar"}
+        </Button>
+        <Button variant="outline" onClick={() => review(a.id)} disabled={busy}>
+          <Pencil />
+          Editar SQL
+        </Button>
+        <Button variant="ghost" onClick={() => go(false)} disabled={busy}>
+          Recusar
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+function Done({ n }: { n: Note }) {
   const [open, setOpen] = useState(false)
-
   return (
     <div
       onClick={() => !getSelection()?.toString() && setOpen(!open)}
-      className="grid cursor-default grid-cols-[44px_minmax(0,1fr)] gap-3 border-t border-line py-3 text-[12.5px] hover:bg-hover/40"
+      className="grid cursor-pointer grid-cols-[48px_minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t py-3 hover:bg-hover @max-md:grid-cols-[48px_minmax(0,1fr)]"
     >
-      <span title={new Date(n.at).toLocaleString("pt-BR")} className="pt-px font-mono text-[11px] text-faint">
+      <span title={new Date(n.at).toLocaleString("pt-BR")} className="text-[13px] text-faint">
         {hm(n.at)}
       </span>
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="font-medium">{n.tool}</span>
-          <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-            <Dot color={color(c)} />
-            <span className="truncate">{n.conn}</span>
-            {n.db && (
-              <>
-                <span className="text-faint">/</span>
-                <span className="truncate">{n.db}</span>
-              </>
-            )}
-          </span>
-          <span className="text-faint">{label(n.client)}</span>
-          {n.tag && <span className={cn("ml-auto text-[11.5px]", tone(n))}>{n.tag}</span>}
-        </div>
-        <p className={cn("font-mono text-[11.5px] text-muted-foreground", open ? "break-words whitespace-pre-wrap select-text" : "truncate")}>{n.text}</p>
-      </div>
+      <span className="truncate">
+        {n.tool} em {n.conn}
+        {n.db && <span className="text-faint"> / {n.db}</span>}
+      </span>
+      <span className={cn("text-[13px] text-faint @max-md:col-start-2", n.bad && "text-removed", n.tag === "na fila" && "text-pencil")}>{n.tag}</span>
+      <span className={cn("col-start-2 col-end-[-1] font-mono text-[13px] text-faint", open ? "break-words whitespace-pre-wrap select-text" : "truncate")}>
+        {open ? n.text : n.text.slice(0, 300)}
+      </span>
     </div>
   )
 }
 
-export function AgentView() {
-  const { notes, mcp, auto, load } = useAgent()
-  const setPrefs = useUi((s) => s.setPrefs)
+export default function AgentView() {
+  const { asks, notes, mcp, load, read, rest } = useAgent()
+  const [n, setN] = useState(STEP)
 
   useEffect(() => {
-    load()
-  }, [load])
+    read()
+    return rest
+  }, [read, rest])
 
   useEffect(() => {
     if (!mcp?.away) return
-    const t = setInterval(() => load().catch(() => {}), 2000)
+    const t = setInterval(() => document.visibilityState === "visible" && load().catch(() => {}), 2000)
     return () => clearInterval(t)
   }, [mcp?.away, load])
 
+  const groups = useMemo(() => days((notes ?? []).slice(0, n), (x) => x.at), [notes, n])
+
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
-      <div className="mx-auto max-w-4xl px-8 py-6 @max-md:px-4">
-        <div className="mb-2 flex min-w-0 items-center">
-          <h1 className="shrink-0 text-[17px] font-medium">Agente</h1>
-          {auto && (
-            <button onClick={() => setPrefs(true)} className="ml-3 shrink-0 rounded bg-pending-soft px-1.5 py-px text-[11.5px] text-pending">
-              Modo auto
-            </button>
-          )}
-          <button
-            onClick={() => setPrefs(true)}
-            className="ml-auto flex min-w-0 items-center gap-2 pl-3 text-[12px] text-muted-foreground hover:text-foreground"
-          >
-            <span className={cn("size-1.5 shrink-0 rounded-full", mcp?.away || mcp?.on ? "bg-added" : mcp?.error ? "bg-removed" : "bg-faint")} />
-            <span className="truncate">
-              {mcp?.away ? "MCP rodando em background (serviço dumb-db)" : `Servidor MCP ${mcp?.error ? "com erro" : mcp?.on ? "ligado" : "desligado"}`}
-            </span>
-            <Settings className="size-3.5 shrink-0" />
-          </button>
-        </div>
-        <p className="text-[12.5px] text-faint">
-          {mcp?.away
-            ? auto
-              ? "Pedidos de aprovação não chegam nesta janela, mas com o Modo auto ligado eles rodam direto."
-              : "Pedidos de aprovação não chegam nesta janela: com o Modo auto desligado, voltam recusados para o agente."
-            : auto
-              ? "Modo auto ligado: o que pediria aprovação roda direto."
-              : "Pedidos de aprovação aparecem no canto inferior direito, em qualquer aba."}
-        </p>
-        {notes.length ? (
-          days(notes).map((g) => (
-            <section key={g.day} className="mt-8">
-              <h3 className="mb-1 text-[11px] tracking-wider text-faint uppercase">{g.day}</h3>
-              {g.notes.map((n, i) => (
-                <Row key={`${n.at}-${i}`} n={n} />
-              ))}
-            </section>
-          ))
-        ) : (
-          <p className="mt-16 text-center text-[13px] text-faint">Nenhuma chamada do agente ainda.</p>
+    <Page title="Agente" note="O que a IA pede e faz nos seus bancos">
+      <Split
+        side={
+          <>
+            <Server />
+            <Auto />
+          </>
+        }
+      >
+        {!!asks.length && (
+          <Section title="Esperam você">
+            {asks.map((a, i) => (
+              <Item key={a.id} a={a} first={!i} />
+            ))}
+          </Section>
         )}
-      </div>
-    </div>
+        {groups.map((g) => (
+          <Section key={g.day} title={g.day}>
+            <div>
+              {g.items.map((x, i) => (
+                <Done key={`${x.at}-${i}`} n={x} />
+              ))}
+            </div>
+          </Section>
+        ))}
+        {notes && notes.length > n && (
+          <Button variant="outline" className="w-fit" onClick={() => setN(n + STEP)}>
+            Mostrar mais
+          </Button>
+        )}
+        {notes && !notes.length && !asks.length && <p className="text-faint">O agente ainda não usou nenhuma conexão.</p>}
+      </Split>
+    </Page>
   )
 }

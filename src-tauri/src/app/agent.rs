@@ -24,7 +24,7 @@ const TTL: Duration = Duration::from_secs(15 * 60);
 const AUTO: &str = "agent.auto";
 const LATE: &str = "o pedido expirou sem aprovação. Rode de novo quando o usuário puder aprovar; com o dumb.db sem janela, peça a ele para ligar o Modo auto.";
 const ALONE: &str = "precisa de aprovação, mas o dumb.db está rodando sem janela e o Modo auto está desligado: ninguém vai ver a fila. \
-Peça ao usuário para ligar o Modo auto (Configurações do dumb.db) ou desligar Exigir aprovação desta conexão.";
+Peça ao usuário para ligar o Modo auto (tela Agente do dumb.db) ou desligar \"Pedir aprovação antes\" nesta conexão.";
 
 pub struct Desk {
     asks: Mutex<Vec<(Ask, watch::Sender<Option<Reply>>)>>,

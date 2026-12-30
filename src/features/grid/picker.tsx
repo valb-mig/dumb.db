@@ -19,7 +19,7 @@ interface Props {
 
 const stop = (e: SyntheticEvent) => e.stopPropagation()
 
-export function Picker({ ed, value, onPick, onClose }: Props) {
+export default function Picker({ ed, value, onPick, onClose }: Props) {
   return (
     <Popover open onOpenChange={(o) => !o && onClose()}>
       <PopoverTrigger render={<span className="absolute inset-0" />} />

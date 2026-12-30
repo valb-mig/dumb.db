@@ -14,23 +14,23 @@ import { dialects, style } from "./lang"
 
 const theme = EditorView.theme(
   {
-    "&": { height: "100%", fontSize: "12.5px", backgroundColor: "var(--background)" },
+    "&": { height: "100%", fontSize: "13px", backgroundColor: "var(--card)" },
     ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "22px" },
     ".cm-content": { padding: "12px 0", caretColor: "var(--foreground)" },
-    ".cm-gutters": { backgroundColor: "var(--background)", border: "none", color: "var(--faint)", paddingLeft: "8px" },
-    ".cm-lineNumbers .cm-gutterElement": { padding: "0 16px 0 8px", minWidth: "32px" },
-    ".cm-activeLine": { backgroundColor: "rgba(255,255,255,.025)" },
-    ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--muted-foreground)" },
+    ".cm-gutters": { backgroundColor: "var(--card)", border: "none", color: "var(--strong)", paddingLeft: "8px" },
+    ".cm-lineNumbers .cm-gutterElement": { padding: "0 16px 0 8px", minWidth: "36px" },
+    ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--background) 60%, transparent)" },
+    ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--foreground)" },
     "&.cm-focused": { outline: "none" },
-    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": { backgroundColor: "rgba(255,255,255,.12) !important" },
+    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": { backgroundColor: "var(--pencil-soft) !important" },
     ".cm-cursor": { borderLeftColor: "var(--foreground)" },
     ".cm-placeholder": { color: "var(--faint)" },
-    ".cm-tooltip": { backgroundColor: "var(--popover)", border: "1px solid var(--strong)", borderRadius: "6px" },
+    ".cm-tooltip": { backgroundColor: "var(--popover)", border: "1px solid var(--border)", borderRadius: "6px" },
     ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "var(--hover)", color: "var(--foreground)" },
-    ".cm-matchingBracket": { backgroundColor: "rgba(255,255,255,.08)", outline: "none" },
-    ".cm-selectionMatch": { backgroundColor: "rgba(255,255,255,.06)" },
+    ".cm-matchingBracket": { backgroundColor: "var(--hover)", outline: "none" },
+    ".cm-selectionMatch": { backgroundColor: "var(--hover)" },
   },
-  { dark: true },
+  { dark: matchMedia("(prefers-color-scheme: dark)").matches },
 )
 
 const setup = (e: Engine, tables: string[], load: () => Load) => [
@@ -46,14 +46,15 @@ interface Props {
   onChange: (v: string) => void
   onRun: (sel: string | null) => void
   view?: (v: EditorView) => void
+  onPick?: (some: boolean) => void
 }
 
-export function Editor({ value, engine, tables, cols, onChange, onRun, view }: Props) {
+export function Editor({ value, engine, tables, cols, onChange, onRun, view, onPick }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const ed = useRef<EditorView | null>(null)
   const lang = useRef(new Compartment())
-  const cb = useRef({ onChange, onRun, cols })
-  cb.current = { onChange, onRun, cols }
+  const cb = useRef({ onChange, onRun, cols, onPick })
+  cb.current = { onChange, onRun, cols, onPick }
   const load = () => cb.current.cols
 
   useEffect(() => {
@@ -86,7 +87,10 @@ export function Editor({ value, engine, tables, cols, onChange, onRun, view }: P
             ]),
           ),
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-          EditorView.updateListener.of((u) => u.docChanged && cb.current.onChange(u.state.doc.toString())),
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged) cb.current.onChange(u.state.doc.toString())
+            if (u.selectionSet) cb.current.onPick?.(!u.state.selection.main.empty)
+          }),
           theme,
         ],
       }),

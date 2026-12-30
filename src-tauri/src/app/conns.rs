@@ -37,8 +37,8 @@ impl App {
     pub async fn remove(&self, id: &str) -> Result<()> {
         self.store.remove(id).await?;
         self.hub.drop(id).await;
-        secret::drop(id.to_string()).await;
         self.bus.emit(Event::Conns);
+        tokio::spawn(secret::drop(id.to_string()));
         Ok(())
     }
 

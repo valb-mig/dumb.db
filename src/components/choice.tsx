@@ -24,7 +24,7 @@ export function Choice<T extends string>({
         render={
           <button
             className={cn(
-              "flex h-8 min-w-0 items-center gap-2 rounded-md border bg-card px-2.5 text-left text-[12.5px] hover:border-strong aria-expanded:border-strong",
+              "flex h-[34px] min-w-0 items-center gap-2 rounded-md border bg-background px-3 text-left hover:border-strong aria-expanded:border-strong",
               mono && "font-mono",
               className,
             )}
