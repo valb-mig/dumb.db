@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="src-tauri/icons/icon.png" width="128" alt="dumb.db">
-</p>
+<p align="center"><img src="assets/logo/icon.svg" width="96" alt="Ícone do dumb.db: o símbolo de banco de dados, com os três discos empilhados tortos"></p>
 
 <h1 align="center">dumb.db</h1>
 
