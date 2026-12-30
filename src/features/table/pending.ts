@@ -5,14 +5,18 @@ export interface Pending {
   edits: Record<number, Record<string, Cell>>
   added: { id: string; row: Record<string, Cell> }[]
   removed: number[]
+  of?: Cell[][]
 }
 
 export const empty = (): Pending => ({ edits: {}, added: [], removed: [] })
 
 const at = (g: Grid, row: number, col: string) => g.rows[row]?.[g.cols.findIndex((c) => c.name === col)] ?? null
 
-export function edit(p: Pending, g: Grid, row: number, col: string, v: Cell): Pending {
-  if (p.removed.includes(row)) return p
+const own = (p: Pending, g: Grid): Pending => (!p.of || p.of === g.rows ? { ...p, of: g.rows } : { ...empty(), of: g.rows })
+
+export function edit(prev: Pending, g: Grid, row: number, col: string, v: Cell): Pending {
+  if (prev.of === g.rows && prev.removed.includes(row)) return prev
+  const p = own(prev, g)
   const cur = { ...(p.edits[row] ?? {}) }
   if (same(at(g, row, col), v)) delete cur[col]
   else cur[col] = v
@@ -22,7 +26,8 @@ export function edit(p: Pending, g: Grid, row: number, col: string, v: Cell): Pe
   return { ...p, edits }
 }
 
-export function remove(p: Pending, row: number): Pending {
+export function remove(prev: Pending, g: Grid, row: number): Pending {
+  const p = own(prev, g)
   if (p.removed.includes(row)) return { ...p, removed: p.removed.filter((r) => r !== row) }
   const edits = { ...p.edits }
   delete edits[row]
@@ -55,6 +60,7 @@ export function size(p: Pending) {
 }
 
 export function batch(p: Pending, g: Grid, target: Target, pk: string[]): Batch {
+  if (p.of && p.of !== g.rows) throw new Error("As alterações são de um resultado que não está mais na tela. Nada foi gravado.")
   const key = (row: number): Pair[] => pk.map((k) => [k, at(g, row, k)])
   const changes: Change[] = [
     ...Object.entries(p.edits).map(([r, set]): Change => ({ op: "update", key: key(+r), set: Object.entries(set) })),

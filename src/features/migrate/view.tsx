@@ -12,6 +12,7 @@ import { count, size } from "@/lib/format"
 import { clip, ipc, onBus, savePath } from "@/lib/ipc"
 import type { Fail, How, Job } from "@/lib/types"
 import { key, useConns } from "@/stores/conns"
+import type { Question } from "@/stores/sure"
 import { type Tab, useTabs } from "@/stores/tabs"
 
 import { Pick, type Sel } from "./pick"
@@ -26,6 +27,8 @@ const modes: [How, string][] = [
   ["upsert", "Atualizar as repetidas"],
   ["none", "Não copiar linhas"],
 ]
+
+const leave: Question = { title: "Fechar a aba da migração?", text: "Ela continua andando, sem mostrar o progresso.", yes: "Fechar aba" }
 
 type Kind = "conn" | "file" | "text"
 
@@ -80,7 +83,7 @@ export default function MigrateView({ tab }: { tab: Extract<Tab, { kind: "migrat
     }
   }, [job])
 
-  useEffect(() => hold(tab.id, phase === "running" ? "A migração continua andando se você fechar a aba. Fechar mesmo assim?" : null), [phase, hold, tab.id])
+  useEffect(() => hold(tab.id, phase === "running" ? leave : null), [phase, hold, tab.id])
 
   const bytes = useMemo(() => {
     const t = src ? cache[key(src.id, sel.db)] : undefined

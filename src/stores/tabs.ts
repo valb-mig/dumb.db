@@ -2,6 +2,8 @@ import { create } from "zustand"
 
 import type { Engine } from "@/lib/types"
 
+import { type Question, sure } from "./sure"
+
 export type Tab =
   | { id: string; kind: "table"; conn: string; db: string; table: string }
   | { id: string; kind: "query"; conn: string; db: string | null; title: string; sql: string }
@@ -15,12 +17,13 @@ type New = Tab extends infer T ? (T extends Tab ? Omit<T, "id"> : never) : never
 interface State {
   tabs: Tab[]
   active: string | null
-  held: Record<string, string>
+  held: Record<string, Question>
   open: (t: New) => string
   ask: (conn: string, db: string | null, sql?: string) => string
   close: (id: string) => void
-  shut: (id: string) => void
-  hold: (id: string, why: string | null) => void
+  shut: (id: string) => Promise<void>
+  purge: (conn: string) => void
+  hold: (id: string, why: Question | null) => void
   focus: (id: string) => void
   write: (id: string, sql: string) => void
 }
@@ -58,9 +61,12 @@ export const useTabs = create<State>((set, get) => ({
       const active = s.active === id ? (tabs[Math.min(i, tabs.length - 1)]?.id ?? null) : s.active
       return { tabs, active, held }
     }),
-  shut: (id) => {
+  shut: async (id) => {
     const why = get().held[id]
-    if (!why || confirm(why)) get().close(id)
+    if (!why || (await sure(why))) get().close(id)
+  },
+  purge: (conn) => {
+    for (const t of get().tabs) if ("conn" in t && t.conn === conn) get().close(t.id)
   },
   hold: (id, why) =>
     set((s) => {

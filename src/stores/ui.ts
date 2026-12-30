@@ -7,6 +7,7 @@ interface State {
   fold: () => void
   fit: () => void
   pin: (key: string) => void
+  unpin: (conn: string) => void
 }
 
 const read = <T>(k: string, d: T): T => {
@@ -44,6 +45,11 @@ export const useUi = create<State>((set, get) => ({
   fit: () => set({ side: !narrow() && read("side", true) }),
   pin: (key) => {
     const pins = get().pins.includes(key) ? get().pins.filter((p) => p !== key) : [...get().pins, key]
+    keep("pins", pins)
+    set({ pins })
+  },
+  unpin: (conn) => {
+    const pins = get().pins.filter((p) => !p.startsWith(`${conn}/`))
     keep("pins", pins)
     set({ pins })
   },

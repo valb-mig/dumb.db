@@ -1,12 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
+import { discard, useSure } from "./sure"
 import { nextQuery, useTabs } from "./tabs"
 
 const table = { kind: "table" as const, conn: "prod", db: "acme", table: "pedidos" }
 
 describe("abas", () => {
   beforeEach(() => useTabs.setState({ tabs: [], active: null, held: {} }))
-  afterEach(() => vi.unstubAllGlobals())
 
   it("abrir tabela já aberta foca a aba existente", () => {
     const { open } = useTabs.getState()
@@ -41,31 +41,53 @@ describe("abas", () => {
     expect(nextQuery(useTabs.getState().tabs)).toBe("Consulta 2")
   })
 
-  it("fechar aba com alteração não salva pergunta antes, e só fecha com a confirmação", () => {
+  it("aba com alteração não salva só fecha depois da resposta", async () => {
     const { open, hold, shut } = useTabs.getState()
     const a = open(table)
-    hold(a, "Descartar?")
-    const ask = vi.fn(() => false)
-    vi.stubGlobal("confirm", ask)
-    shut(a)
-    expect(ask).toHaveBeenCalledWith("Descartar?")
+    hold(a, discard)
+    const no = shut(a)
+    expect(useSure.getState().ask).toBe(discard)
     expect(useTabs.getState().tabs).toHaveLength(1)
-    ask.mockReturnValue(true)
-    shut(a)
+    useSure.getState().answer(false)
+    await no
+    expect(useTabs.getState().tabs).toHaveLength(1)
+    const yes = shut(a)
+    useSure.getState().answer(true)
+    await yes
     expect(useTabs.getState().tabs).toHaveLength(0)
     expect(useTabs.getState().held).toEqual({})
   })
 
-  it("aba salva fecha sem perguntar", () => {
+  it("Ctrl+W de novo com a pergunta aberta não responde por você", async () => {
     const { open, hold, shut } = useTabs.getState()
     const a = open(table)
-    hold(a, "Descartar?")
+    hold(a, discard)
+    const first = shut(a)
+    await shut(a)
+    expect(useTabs.getState().tabs).toHaveLength(1)
+    useSure.getState().answer(false)
+    await first
+    expect(useTabs.getState().tabs).toHaveLength(1)
+  })
+
+  it("aba salva fecha sem perguntar", async () => {
+    const { open, hold, shut } = useTabs.getState()
+    const a = open(table)
+    hold(a, discard)
     hold(a, null)
-    vi.stubGlobal("confirm", () => {
-      throw new Error("não devia perguntar")
-    })
-    shut(a)
+    await shut(a)
     expect(useTabs.getState().tabs).toHaveLength(0)
+  })
+
+  it("excluir a conexão fecha só as abas dela", () => {
+    const { open, purge } = useTabs.getState()
+    open(table)
+    open({ kind: "history", conn: "prod" })
+    const b = open({ ...table, conn: "local" })
+    open({ kind: "agent" })
+    purge("prod")
+    expect(useTabs.getState().tabs.map((t) => t.kind)).toEqual(["table", "agent"])
+    expect(useTabs.getState().tabs[0].id).toBe(b)
   })
 
   it("histórico é uma aba por conexão", () => {

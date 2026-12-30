@@ -49,6 +49,12 @@ Tabela sem transação (MyISAM) chega com `tx: false`. Nela o `ROLLBACK` não de
 - **Dados.** Uma conexão só abre quando clicada, e só as tabelas do banco escolhido são listadas. A atividade do agente e o histórico são lidos quando a tela abre, e desenhados de 50 em 50.
 - **Meça no WebKitGTK**, que é o motor do app no Linux. Ele difere do Chrome em tempo e em largura de letra.
 
+### Confirmação
+
+Pergunta ao usuário passa por `sure()` (`stores/sure.ts`), que espera a resposta. `window.confirm` não serve: o `tauri-plugin-dialog` o troca por uma função assíncrona, que num `if` sempre conta como sim.
+
+Edição pendente guarda de qual resultado ela é (`Pending.of`). `batch` recusa gravar se a grade na tela for outra.
+
 ### Tema
 
 Os tokens ficam em `src/styles/globals.css`, com valores claros e escuros; o sistema escolhe qual vale. A cor da conexão é gravada em hex e `lib/conn.ts` a traduz para o token do tema.

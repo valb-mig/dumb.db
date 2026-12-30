@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { Export } from "@/components/export"
 import { Seg } from "@/components/seg"
 import { count } from "@/lib/format"
 import type { Conn, Grid as Data } from "@/lib/types"
+import { cn } from "@/lib/utils"
+import { discard, sure } from "@/stores/sure"
 
 import { Sheet } from "./sheet"
 
@@ -23,23 +25,23 @@ interface Props {
   conn: Conn
   db: string | null
   on: boolean
+  busy: boolean
   dirty: boolean
   onSaved: (i: number, g: Data) => void
   onDirty: (d: boolean) => void
 }
 
-export function Results({ list, error, conn, db, on, dirty, onSaved, onDirty }: Props) {
-  const [i, setI] = useState(0)
-  useEffect(
-    () =>
-      setI(
-        Math.max(
-          0,
-          list.findIndex((g) => g.cols.length > 0),
-        ),
-      ),
-    [list],
+export function Results({ list, error, conn, db, on, busy, dirty, onSaved, onDirty }: Props) {
+  const [i, setI] = useState(() =>
+    Math.max(
+      0,
+      list.findIndex((g) => g.cols.length > 0),
+    ),
   )
+
+  const pick = async (n: number) => {
+    if (n !== i && (!dirty || (await sure(discard)))) setI(n)
+  }
 
   const g = list[i]
 
@@ -49,12 +51,12 @@ export function Results({ list, error, conn, db, on, dirty, onSaved, onDirty }: 
   if (!g) return <p className="flex flex-1 items-center justify-center text-faint">Execute para ver o resultado.</p>
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div inert={busy} className={cn("flex min-h-0 flex-1 flex-col", busy && "opacity-60")}>
       <div className="flex shrink-0 flex-wrap items-center gap-3 px-8 pb-3 @max-md:px-4">
         {list.length > 1 && (
           <Seg
             value={String(i)}
-            onChange={(v) => +v !== i && (!dirty || confirm("Descartar as alterações não salvas?")) && setI(+v)}
+            onChange={(v) => pick(+v)}
             items={list.map((x, j) => [
               String(j),
               <>

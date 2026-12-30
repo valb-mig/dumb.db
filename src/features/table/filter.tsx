@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { count } from "@/lib/format"
@@ -14,7 +14,7 @@ function Tool({ tip, onClick, children, off }: { tip: string; onClick: () => voi
 
 interface Props {
   filter: string
-  onFilter: (f: string) => void
+  onFilter: (f: string) => Promise<boolean>
   from: number
   to: number
   total: number | null
@@ -25,6 +25,11 @@ interface Props {
 
 export function Filter(p: Props) {
   const [f, setF] = useState(p.filter)
+  useEffect(() => setF(p.filter), [p.filter])
+
+  const apply = async () => {
+    if (!(await p.onFilter(f))) setF(p.filter)
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -33,8 +38,8 @@ export function Filter(p: Props) {
         <input
           value={f}
           onChange={(e) => setF(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && p.onFilter(f)}
-          onBlur={() => f !== p.filter && p.onFilter(f)}
+          onKeyDown={(e) => e.key === "Enter" && apply()}
+          onBlur={() => f !== p.filter && apply()}
           placeholder="por exemplo, id = 13"
           aria-label="Filtro"
           spellCheck={false}

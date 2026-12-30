@@ -16,6 +16,7 @@ interface State {
   connect: (id: string) => Promise<void>
   pick: (id: string, db: string) => Promise<void>
   close: (id: string) => Promise<void>
+  remove: (id: string) => Promise<void>
 }
 
 export const key = (id: string, db: string) => `${id}/${db}`
@@ -60,5 +61,14 @@ export const useConns = create<State>((set, get) => ({
       delete live[id]
       return { live }
     })
+  },
+  remove: async (id) => {
+    await ipc.remove(id)
+    set((s) => {
+      const live = { ...s.live }
+      delete live[id]
+      return { live, active: s.active === id ? null : s.active }
+    })
+    await get().load()
   },
 }))

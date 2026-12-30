@@ -9,12 +9,20 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ipc } from "@/lib/ipc"
 import type { Column, Fail, Grid } from "@/lib/types"
 import { key, useConns } from "@/stores/conns"
+import { discard, sure } from "@/stores/sure"
 import { type Tab, useTabs } from "@/stores/tabs"
 
 import { Editor } from "./editor"
 import { Results } from "./results"
 
 type Q = Extract<Tab, { kind: "query" }>
+
+interface Out {
+  run: number
+  db: string | null
+  list: Grid[]
+  error: string | null
+}
 
 const lang = { mysql: "mysql", postgres: "postgresql", sqlite: "sqlite" } as const
 
@@ -25,8 +33,7 @@ export default function QueryView({ tab, on }: { tab: Q; on: boolean }) {
   const write = useTabs((s) => s.write)
   const open = useTabs((s) => s.open)
   const hold = useTabs((s) => s.hold)
-  const [list, setList] = useState<Grid[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const [out, setOut] = useState<Out>({ run: 0, db: null, list: [], error: null })
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [split, setSplit] = useState(42)
@@ -57,20 +64,19 @@ export default function QueryView({ tab, on }: { tab: Q; on: boolean }) {
   const run = async (sel: string | null) => {
     const sql = (sel ?? tab.sql).trim()
     if (!sql || busy) return
-    if (dirty && !confirm("Descartar as alterações não salvas?")) return
+    if (dirty && !(await sure(discard))) return
+    const db = tab.db
     setBusy(true)
-    setError(null)
-    try {
-      setList(await ipc.query(tab.conn, tab.db, sql))
-    } catch (e) {
-      setList([])
-      setError((e as Fail).message ?? String(e))
-    } finally {
-      setBusy(false)
-    }
+    const got = await ipc.query(tab.conn, db, sql).then(
+      (list) => ({ list, error: null }),
+      (e: Fail) => ({ list: [], error: e.message ?? String(e) }),
+    )
+    setOut((o) => ({ run: o.run + 1, db, ...got }))
+    setDirty(false)
+    setBusy(false)
   }
 
-  useEffect(() => hold(tab.id, dirty ? "Fechar e descartar as alterações não salvas?" : null), [dirty, hold, tab.id])
+  useEffect(() => hold(tab.id, dirty ? discard : null), [dirty, hold, tab.id])
 
   const tidy = async () => {
     const v = ed.current
@@ -175,13 +181,15 @@ export default function QueryView({ tab, on }: { tab: Q; on: boolean }) {
           <span className="h-1 w-10 rounded-full group-hover:bg-border" />
         </div>
         <Results
-          list={list}
-          error={error}
+          key={out.run}
+          list={out.list}
+          error={out.error}
           conn={conn}
-          db={tab.db}
+          db={out.db}
           on={on}
+          busy={busy}
           dirty={dirty}
-          onSaved={(i, g) => setList((s) => s.map((x, j) => (j === i ? g : x)))}
+          onSaved={(i, g) => setOut((o) => ({ ...o, list: o.list.map((x, j) => (j === i ? g : x)) }))}
           onDirty={setDirty}
         />
       </div>

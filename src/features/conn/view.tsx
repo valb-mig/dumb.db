@@ -11,11 +11,15 @@ import { ipc } from "@/lib/ipc"
 import type { Conn, Engine, Fail, Rules } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { useConns } from "@/stores/conns"
+import { type Question, sure } from "@/stores/sure"
 import { type Tab, useTabs } from "@/stores/tabs"
+import { useUi } from "@/stores/ui"
 
 import { Matrix, PerDb } from "./perms"
 
 type T = Extract<Tab, { kind: "conn" }>
+
+const leave: Question = { title: "Descartar o que mudou na conexão?", yes: "Descartar" }
 
 const system = ["information_schema", "performance_schema", "mysql", "sys"]
 const engines: [Engine, string][] = [
@@ -72,7 +76,7 @@ export default function ConnView({ tab }: { tab: T }) {
   }, [saved])
 
   const dirty = useMemo(() => JSON.stringify(c) !== JSON.stringify(saved ?? blank(tab.engine)) || !!pass, [c, saved, pass])
-  useEffect(() => hold(tab.id, dirty ? "Fechar e descartar o que mudou na conexão?" : null), [dirty, hold, tab.id])
+  useEffect(() => hold(tab.id, dirty ? leave : null), [dirty, hold, tab.id])
 
   const up = (x: Partial<Conn>) => setC((s) => ({ ...s, ...x }))
   const lite = c.engine === "sqlite"
@@ -101,10 +105,16 @@ export default function ConnView({ tab }: { tab: T }) {
   }
 
   const drop = async () => {
-    if (!saved || !confirm(`Excluir a conexão ${saved.name}?`)) return
-    await ipc.remove(saved.id)
-    await useConns.getState().load()
-    useTabs.getState().close(tab.id)
+    if (!saved) return
+    const text = "As abas dela fecham junto, com o que não foi salvo, e a senha guardada é apagada. O banco não muda."
+    if (!(await sure({ title: `Excluir a conexão ${saved.name}?`, text, yes: "Excluir conexão" }))) return
+    try {
+      await useConns.getState().remove(saved.id)
+      useTabs.getState().purge(saved.id)
+      useUi.getState().unpin(saved.id)
+    } catch (e) {
+      toast.error((e as Fail).message ?? String(e))
+    }
   }
 
   const mark = () => {

@@ -42,6 +42,7 @@ export function Sheet({ g, conn, db, on, onSaved, onDirty }: Props) {
   const size = P.size(p)
 
   useEffect(() => onDirty(size > 0), [size, onDirty])
+  useEffect(() => () => onDirty(false), [onDirty])
 
   const save = async () => {
     if (!ok || !size) return
@@ -103,7 +104,7 @@ export function Sheet({ g, conn, db, on, onSaved, onDirty }: Props) {
         sql={sql}
         busy={busy}
         tx={tx}
-        onPreview={() => ok && ipc.preview(conn.id, batch(p, g, t, pk)).then(setSql)}
+        onPreview={async () => ok && setSql(await ipc.preview(conn.id, batch(p, g, t, pk)))}
         onDrop={() => setP(P.empty())}
         onSave={save}
       />

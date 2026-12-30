@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { lazy, Suspense, useEffect } from "react"
 
 import { Toaster } from "@/components/ui/sonner"
 import { Asks } from "@/features/agent/asks"
@@ -7,11 +7,14 @@ import { onBus } from "@/lib/ipc"
 import { cn } from "@/lib/utils"
 import { useAgent } from "@/stores/agent"
 import { useConns } from "@/stores/conns"
+import { useSure } from "@/stores/sure"
 import { useTabs } from "@/stores/tabs"
 import { slim, useUi } from "@/stores/ui"
 
 import { Pane } from "./pane"
 import { Tabs } from "./tabs"
+
+const Sure = lazy(() => import("./sure"))
 
 const last = () => {
   try {
@@ -25,6 +28,7 @@ export function App() {
   const side = useUi((s) => s.side)
   const held = useTabs((s) => !!s.active && !!s.held[s.active])
   const fold = useUi((s) => s.fold)
+  const asking = useSure((s) => !!s.ask)
 
   useEffect(() => {
     const { load, connect } = useConns.getState()
@@ -101,6 +105,7 @@ export function App() {
       </div>
       <Toaster position="bottom-right" offset={{ bottom: held ? 84 : 24, right: 24 }} visibleToasts={4} />
       <Asks />
+      <Suspense>{asking && <Sure />}</Suspense>
     </>
   )
 }

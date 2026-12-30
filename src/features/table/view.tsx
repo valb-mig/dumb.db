@@ -15,6 +15,7 @@ import { ipc } from "@/lib/ipc"
 import { copy } from "@/lib/out"
 import type { Fail, Grid as Data, Shape } from "@/lib/types"
 import { key, useConns } from "@/stores/conns"
+import { discard, sure } from "@/stores/sure"
 import { type Tab, useTabs } from "@/stores/tabs"
 
 import { Changes } from "./changes"
@@ -50,7 +51,7 @@ export function TableView({ tab, on }: { tab: T; on: boolean }) {
   const me = conn ? rules(conn, tab.db).me : null
   const size = P.size(p)
 
-  useEffect(() => hold(tab.id, size ? "Fechar e descartar as alterações não salvas?" : null), [size, hold, tab.id])
+  useEffect(() => hold(tab.id, size ? discard : null), [size, hold, tab.id])
 
   const load = useCallback(async () => {
     setError(null)
@@ -87,9 +88,10 @@ export function TableView({ tab, on }: { tab: T; on: boolean }) {
     scan()
   }
 
-  const guard = (fn: () => void) => () => {
-    if (size && !confirm("Descartar as alterações não salvas?")) return
-    fn()
+  const guard = async (fn: () => void) => {
+    const ok = !size || (await sure(discard))
+    if (ok) fn()
+    return ok
   }
 
   const save = async () => {
@@ -119,7 +121,7 @@ export function TableView({ tab, on }: { tab: T; on: boolean }) {
       }
       if (e.key === "F5") {
         e.preventDefault()
-        guard(fresh)()
+        guard(fresh)
       }
     }
     window.addEventListener("keydown", k)
@@ -146,8 +148,8 @@ export function TableView({ tab, on }: { tab: T; on: boolean }) {
       base: offset,
       sort,
       hidden: (c) => mask.has(c.name),
-      onSort: (col) => {
-        if (size && !confirm("Descartar as alterações não salvas?")) return
+      onSort: async (col) => {
+        if (size && !(await sure(discard))) return
         setSort(sort?.[0] === col ? (sort[1] ? [col, false] : null) : [col, true])
       },
       get: (l, col) => {
@@ -158,7 +160,7 @@ export function TableView({ tab, on }: { tab: T; on: boolean }) {
       mark: (l) => (l.kind === "new" ? "new" : gone.has(l.i) ? "gone" : null),
       can: (l) => pk.length > 0 && (l.kind === "new" ? me.insert : me.update && !gone.has(l.i)),
       edit: (l, col, v) => setP((s) => (l.kind === "row" ? P.edit(s, grid, l.i, col, v) : P.fill(s, l.id, col, v))),
-      remove: pk.length && me.delete ? (l) => setP((s) => (l.kind === "row" ? P.remove(s, l.i) : P.drop(s, l.id))) : undefined,
+      remove: pk.length && me.delete ? (l) => setP((s) => (l.kind === "row" ? P.remove(s, grid, l.i) : P.drop(s, l.id))) : undefined,
       copy: (x, f, head) => copy(tab.conn, { kind: "rows", ...x }, f, head),
       ed: (col) => ed(shape?.columns.find((c) => c.name === col)),
       save: `cols/${tab.conn}/${tab.db}/${tab.table}`,
@@ -201,13 +203,13 @@ export function TableView({ tab, on }: { tab: T; on: boolean }) {
         {mode === "data" && (
           <Filter
             filter={filter}
-            onFilter={(f) => guard(() => (setOffset(0), setFilter(f)))()}
+            onFilter={(f) => guard(() => (setOffset(0), setFilter(f)))}
             from={grid?.rows.length ? offset + 1 : 0}
             to={offset + (grid?.rows.length ?? 0)}
             total={filter ? null : (info?.rows ?? null)}
             more={(grid?.rows.length ?? 0) === LIMIT}
-            onPage={(d) => guard(() => setOffset(Math.max(0, offset + d * LIMIT)))()}
-            onReload={guard(fresh)}
+            onPage={(d) => guard(() => setOffset(Math.max(0, offset + d * LIMIT)))}
+            onReload={() => guard(fresh)}
           />
         )}
       </Strip>
@@ -230,7 +232,7 @@ export function TableView({ tab, on }: { tab: T; on: boolean }) {
         sql={sql}
         busy={busy}
         tx={info?.tx ?? true}
-        onPreview={() => grid && ipc.preview(tab.conn, P.batch(p, grid, target, pk)).then(setSql)}
+        onPreview={async () => grid && setSql(await ipc.preview(tab.conn, P.batch(p, grid, target, pk)))}
         onDrop={() => setP(P.empty())}
         onSave={save}
       />
