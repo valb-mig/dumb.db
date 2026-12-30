@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import { count, size, text } from "./format"
 
-describe("formatação como no Heidi", () => {
+describe("formatação", () => {
   it("tamanho de tabela em pt-BR", () => {
-    expect(size(20_552_704)).toBe("19,6 MiB")
-    expect(size(1_395_864_371)).toBe("1,3 GiB")
-    expect(size(49_152)).toBe("48,0 KiB")
+    expect(size(20_552_704)).toBe("19,6 MB")
+    expect(size(1_395_864_371)).toBe("1,3 GB")
+    expect(size(49_152)).toBe("48 KB")
     expect(size(null)).toBe("")
   })
 
