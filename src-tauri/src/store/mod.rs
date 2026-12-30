@@ -5,7 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 
-use crate::domain::agent::Note;
+use crate::domain::agent::{Ask, Note};
 use crate::domain::conn::Conn;
 use crate::err::{Error, Result};
 
@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS conns (id TEXT PRIMARY KEY, pos INTEGER NOT NULL DEFA
 CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, conn TEXT NOT NULL, db TEXT, sql TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')), ms INTEGER, ok INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS asks (id TEXT PRIMARY KEY, body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rulings (id TEXT PRIMARY KEY, ok INTEGER NOT NULL, sql TEXT);
 CREATE INDEX IF NOT EXISTS history_conn ON history (conn, id DESC);
 ";
 
@@ -36,6 +38,13 @@ pub struct Entry {
     pub at: String,
     pub ms: Option<i64>,
     pub ok: bool,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+pub struct Ruling {
+    pub id: String,
+    pub ok: bool,
+    pub sql: Option<String>,
 }
 
 pub struct Store {
@@ -121,6 +130,46 @@ impl Store {
     pub async fn logs(&self) -> Result<Vec<Note>> {
         let rows: Vec<(String,)> = sqlx::query_as("SELECT body FROM notes ORDER BY id DESC").fetch_all(&self.pool).await?;
         Ok(rows.into_iter().filter_map(|(b,)| serde_json::from_str(&b).ok()).collect())
+    }
+
+    pub async fn post(&self, a: &Ask) -> Result<()> {
+        let body = serde_json::to_string(a).map_err(|e| Error::Msg(e.to_string()))?;
+        sqlx::query("INSERT OR REPLACE INTO asks (id, body) VALUES (?, ?)").bind(&a.id).bind(body).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn posted(&self) -> Result<Vec<Ask>> {
+        let rows: Vec<(String,)> = sqlx::query_as("SELECT body FROM asks ORDER BY rowid").fetch_all(&self.pool).await?;
+        Ok(rows.into_iter().filter_map(|(b,)| serde_json::from_str(&b).ok()).collect())
+    }
+
+    pub async fn unpost(&self, id: &str) -> Result<()> {
+        sqlx::query("DELETE FROM asks WHERE id = ?").bind(id).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn rule(&self, id: &str, ok: bool, sql: Option<&str>) -> Result<()> {
+        sqlx::query("INSERT OR REPLACE INTO rulings (id, ok, sql) VALUES (?, ?, ?)").bind(id).bind(ok).bind(sql).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn closed(&self, id: &str) -> Result<bool> {
+        let q = "SELECT 1 FROM asks WHERE id = ?1 UNION ALL SELECT 1 FROM rulings WHERE id = ?1";
+        Ok(sqlx::query(q).bind(id).fetch_optional(&self.pool).await?.is_none())
+    }
+
+    pub async fn unrule(&self, id: &str) -> Result<()> {
+        sqlx::query("DELETE FROM rulings WHERE id = ?").bind(id).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn rulings(&self) -> Result<Vec<Ruling>> {
+        Ok(sqlx::query_as("DELETE FROM rulings RETURNING id, ok, sql").fetch_all(&self.pool).await?)
+    }
+
+    pub async fn wipe(&self) -> Result<()> {
+        sqlx::raw_sql("DELETE FROM asks; DELETE FROM rulings").execute(&self.pool).await?;
+        Ok(())
     }
 
     pub async fn get(&self, key: &str) -> Result<Option<String>> {

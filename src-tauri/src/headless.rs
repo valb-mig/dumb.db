@@ -77,7 +77,11 @@ pub async fn serve(dir: PathBuf, quit: impl Future<Output = ()>) -> ExitCode {
             _ = tokio::time::sleep(RETRY) => {}
         }
     }
-    quit.await;
+    tokio::select! {
+        _ = quit => {}
+        _ = app.clone().heed() => {}
+    }
+    let _ = app.store.wipe().await;
     mcp::stop(&app).await;
     app.hub.close().await;
     eprintln!("dumb.db: parado");

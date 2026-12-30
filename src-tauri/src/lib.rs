@@ -46,8 +46,12 @@ pub fn run() {
             if let Ok(t) = tray::build(app.handle()) {
                 state.bus.on(t);
             }
+            if let Ok(seat) = state.sit() {
+                app.manage(seat);
+            }
             let state = Arc::new(state);
             tauri::async_runtime::spawn(mcp::boot(state.clone()));
+            tauri::async_runtime::spawn(state.clone().follow());
             app.manage(state);
             Ok(())
         })

@@ -32,9 +32,15 @@ systemctl --user disable --now dumb-db
 
 A unit roda com `UMask=0077` e `NoNewPrivileges=yes` e reinicia sozinha se cair (`Restart=on-failure`, 5 s).
 
-### Aprovação sem janela
+### Aprovação
 
-A fila de aprovação mora na memória do processo que atende o MCP, e sem janela ninguém a vê. Por isso, sem janela, o que precisaria de aprovação volta na hora recusado, com o motivo e a orientação para o agente: pedir ao usuário para ligar o **Modo auto** ou desligar **Pedir aprovação antes** na conexão. Com o [Modo auto](permissoes.md#modo-auto) ligado, roda. Ele fica no `app.db` e é lido a cada pedido, então ligar na janela vale para o serviço na hora.
+Com a janela aberta, mesmo escondida na bandeja, o pedido que chega ao serviço aparece nela como qualquer outro: cartão, tela Agente e ponto no ícone. O serviço grava o pedido no `app.db`, a janela o lê a cada 2 s e grava só a decisão, e quem executa é o serviço. O resultado da consulta não passa pelo `app.db`.
+
+O serviço sabe que há janela por uma trava no arquivo `window.lock`, ao lado do `app.db`. O sistema solta a trava quando a janela fecha ou cai.
+
+Sem janela aberta ninguém vê a fila. O que precisaria de aprovação volta na hora recusado, com a orientação para o agente: pedir ao usuário para abrir o dumb.db, ligar o **Modo auto** ou desligar **Pedir aprovação antes** na conexão. Com o [Modo auto](permissoes.md#modo-auto) ligado, roda. Ele fica no `app.db` e é lido a cada pedido, então ligar na janela vale para o serviço na hora.
+
+Se o serviço cair com um pedido na fila, aprovar na janela avisa que ele não respondeu, e nada é executado.
 
 ### Senhas
 
@@ -45,7 +51,6 @@ As senhas das conexões vêm do keyring do sistema (Secret Service, o gnome-keyr
 - Quem sobe primeiro fica com a porta. Abrindo a janela com o serviço rodando, a tela Agente mostra "Servidor MCP em segundo plano" em vez de erro; a janela não tenta derrubar o serviço.
 - Com a janela aberta primeiro, o serviço espera e tenta a porta de novo a cada 10 s.
 - Token e Modo auto ficam no `app.db` e valem para os dois na hora: "gerar outro" na janela derruba o token antigo também no serviço.
-- A fila é de cada processo: com o serviço atendendo, a janela não vê os pedidos que esperam aprovação. Para aprovar pela janela, pare o serviço e clique **Tentar de novo** na tela Agente.
 - A atividade fica no `app.db` (as últimas 200 chamadas), então a tela **Agente** da janela mostra o que o serviço atendeu; sem evento entre processos, ela relê a cada 2 s enquanto o serviço atende.
 
 ## Ferramentas

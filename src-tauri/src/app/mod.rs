@@ -6,9 +6,10 @@ pub mod export;
 mod hub;
 pub mod migrate;
 pub mod query;
+mod relay;
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -29,6 +30,7 @@ pub struct App {
     pub desk: agent::Desk,
     pub server: Mutex<crate::mcp::Server>,
     pub headless: bool,
+    dir: PathBuf,
     jobs: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
@@ -41,6 +43,7 @@ impl App {
             desk: agent::Desk::default(),
             server: Mutex::default(),
             headless: false,
+            dir: dir.to_path_buf(),
             jobs: Mutex::default(),
         })
     }
