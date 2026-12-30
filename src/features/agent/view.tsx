@@ -44,7 +44,7 @@ function Item({ a, first }: { a: Ask; first: boolean }) {
           </span>
         </p>
       </div>
-      {a.why && <p className="text-muted-foreground select-text">{a.why}</p>}
+      {a.why && <p className="[overflow-wrap:anywhere] text-muted-foreground select-text">{a.why}</p>}
       <div className="max-h-72 overflow-auto rounded-md bg-card py-2">
         <Code text={a.sql} engine={c?.engine} />
       </div>
